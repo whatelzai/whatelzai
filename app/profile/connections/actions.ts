@@ -1,5 +1,6 @@
 "use server";
 import { cookies, headers } from "next/headers";
+import { preparePost, publishPost } from "@/lib/social/publish";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
@@ -30,6 +31,7 @@ export async function configure(form: FormData) {
     await saveApp(owner, providerSchema.parse(form.get("provider")), {
       clientId: form.get("clientId"),
       clientSecret: form.get("clientSecret"),
+      publish: form.get("publish") === "on",
       readPosts: form.get("readPosts") === "on",
     });
   } catch {
@@ -83,4 +85,31 @@ export async function disconnect(form: FormData) {
     done("Could not finish disconnecting. Please try again.");
   }
   done("Disconnected. Saved access and cached posts have been removed.");
+}
+
+export async function prepareSocialPost(input: unknown) {
+  const owner = await actor();
+  try {
+    return { ok: true as const, result: await preparePost(owner, input) };
+  } catch (e) {
+    return {
+      ok: false as const,
+      message:
+        e instanceof Error && !(e instanceof z.ZodError)
+          ? e.message
+          : "Check the destination, text and image URL.",
+    };
+  }
+}
+export async function publishSocialPost(ticket: string) {
+  const owner = await actor();
+  try {
+    return { ok: true as const, result: await publishPost(owner, { ticket }) };
+  } catch {
+    return {
+      ok: false as const,
+      message:
+        "Publication unconfirmed. Check the destination before retrying the same preview.",
+    };
+  }
 }

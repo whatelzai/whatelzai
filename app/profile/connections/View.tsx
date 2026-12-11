@@ -30,8 +30,14 @@ export function ConnectionView({
       </Link>
       <p className="text-sm leading-6 text-zinc-500">
         Your accounts, connected privately to weOS. Read your own recent posts
-        in Chat. No posting or messages.
+        in Chat, or prepare a social post.
       </p>
+      <Link
+        href="/profile/connections/publish"
+        className="inline-block rounded-full bg-yellow-300 px-5 py-3"
+      >
+        Create a post
+      </Link>
       {message && (
         <p role="status" className="rounded-2xl bg-white p-4 text-sm leading-6">
           {message.slice(0, 240)}
@@ -197,6 +203,12 @@ export function ConnectionView({
                       maxLength={1000}
                     />
                   </label>
+                  {provider === "instagram" && (
+                    <label className="block">
+                      <input type="checkbox" name="publish" /> Allow publishing
+                      after reconnecting
+                    </label>
+                  )}
                   {provider === "linkedin" && (
                     <label className="flex gap-3 text-sm leading-6">
                       <input

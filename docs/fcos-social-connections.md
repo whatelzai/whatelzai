@@ -2,7 +2,7 @@
 
 Profile → Social connections is an owner-only pilot on `app.whatelz.ai`.
 The stable configured owner must also have an administrator role and a team
-assignment. It does not connect accounts to Codex, add sign-in methods, publish,
+assignment. The read connection does not add sign-in methods,
 send messages, read DMs, scrape followers, or create Baobei records.
 
 ## Activate
@@ -90,3 +90,19 @@ failures. `node scripts/social-sql.test.mjs` executes the migration in PostgreSQ
 stale refresh rejection after disconnect. Run focused ESLint/TypeScript and the
 production build. Inspect the mobile page; provider consent is a separate live
 activation step and must never be represented by a mock success.
+
+## Owner publishing
+
+Profile → Social connections → Create a post opens the composer. For Instagram,
+enable publishing in the app settings, save the credentials, and reconnect each
+professional account after enabling instagram_business_content_publish at Meta.
+Use a public JPEG URL for a feed photo. Threads text and single-image publishing
+use a server-side WHATELZ_THREADS_PUBLISH_TOKEN issued for @elz.ming with
+threads_basic and threads_content_publish. Renew it when it expires. No social
+account password is required. Xiaohongshu uses manual copy and native posting.
+
+The Whatelz MCP endpoint exposes social_prepare_post (social:prepare) and
+social_publish_post (social:publish). Preparation creates an unpublished Meta
+container. Show the returned destination, caption and image to the owner first.
+Pass the returned one-hour ticket to publish the exact container. On an uncertain
+response check the destination before retrying; retain the same ticket.
