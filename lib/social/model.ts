@@ -4,6 +4,7 @@ export type SocialProvider = z.infer<typeof providerSchema>;
 export const appSchema = z.object({
   clientId: z.string().trim().min(3).max(200),
   clientSecret: z.string().trim().min(8).max(1000),
+  publish: z.boolean().optional(),
   readPosts: z.boolean().default(false),
 });
 export type SocialApp = z.infer<typeof appSchema>;
@@ -26,7 +27,10 @@ export function callbackUrl(provider: SocialProvider) {
 }
 export function scopes(provider: SocialProvider, app: SocialApp) {
   return provider === "instagram"
-    ? ["instagram_business_basic"]
+    ? [
+        "instagram_business_basic",
+        ...(app.publish ? ["instagram_business_content_publish"] : []),
+      ]
     : ["openid", "profile", ...(app.readPosts ? ["r_member_social"] : [])];
 }
 export function authorizeUrl(

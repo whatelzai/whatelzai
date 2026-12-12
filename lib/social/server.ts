@@ -288,3 +288,22 @@ export async function readSocialPosts(owner: string, query = "") {
     url: "/profile/connections",
   };
 }
+
+export async function instagramPublisher(owner: string, handle: string) {
+  const { data } = await db
+    .from("social_accounts")
+    .select("id,account_id,encrypted_tokens")
+    .eq("owner_id", owner)
+    .eq("provider", "instagram")
+    .ilike("display_name", handle)
+    .not("encrypted_tokens", "is", null)
+    .single();
+  if (!data || !/^\d+$/.test(data.account_id))
+    throw Error("Connect this Instagram account in Profile first.");
+  const tokens = open<SocialTokens>(owner, data.id, data.encrypted_tokens);
+  if (!tokens.scopes.includes("instagram_business_content_publish"))
+    throw Error(
+      "Enable publishing in Instagram developer settings, then reconnect the account.",
+    );
+  return { id: String(data.account_id), token: tokens.accessToken };
+}

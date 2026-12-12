@@ -1,3 +1,4 @@
+import { preparePost, publishPost } from "@/lib/social/publish";
 import { NextRequest, NextResponse } from "next/server";
 import { findActiveToken, touchTokenUsage } from "@/lib/auth/tokens";
 import { matchesScope } from "@/lib/auth/scopes";
@@ -86,7 +87,12 @@ import {
 
 type ToolArgs = Record<string, unknown>;
 
-const TOOLS: Record<string, (args: ToolArgs) => Promise<unknown>> = {
+const TOOLS: Record<
+  string,
+  (args: ToolArgs, owner: string) => Promise<unknown>
+> = {
+  social_prepare_post: (args, owner) => preparePost(owner, args),
+  social_publish_post: (args, owner) => publishPost(owner, args),
   list_docs: async () => listDocs(),
   list_sections: (a) =>
     listSections(a.doc_slug as (typeof VALID_SLUGS)[number]),
@@ -357,6 +363,41 @@ const TOOLS: Record<string, (args: ToolArgs) => Promise<unknown>> = {
 };
 
 const TOOL_SCHEMAS = [
+  {
+    name: "social_prepare_post",
+    description:
+      "Prepare a destination-specific post for owner review. Xiaohongshu returns a manual draft.",
+    inputSchema: {
+      type: "object",
+      required: ["destination", "text"],
+      properties: {
+        destination: {
+          type: "string",
+          enum: [
+            "instagram:elz.ming",
+            "instagram:whatelz.ai",
+            "threads:elz.ming",
+            "xiaohongshu",
+          ],
+        },
+        text: { type: "string" },
+        imageUrl: {
+          type: "string",
+          description: "Public JPEG URL, required for Instagram.",
+        },
+      },
+    },
+  },
+  {
+    name: "social_publish_post",
+    description:
+      "Publish the exact prepared post after the owner approves the destination and content. Retry only with the same ticket.",
+    inputSchema: {
+      type: "object",
+      required: ["ticket"],
+      properties: { ticket: { type: "string" } },
+    },
+  },
   {
     name: "list_docs",
     description:
@@ -1142,6 +1183,8 @@ const TOOL_SCHEMAS = [
 // satisfy narrower scopes. `initialize`, `tools/list`, and `describe_tools`
 // are introspection-only and require only a valid (any-scope) token.
 const TOOL_SCOPES: Record<string, string> = {
+  social_prepare_post: "social:prepare",
+  social_publish_post: "social:publish",
   // website-docs
   list_docs: "docs:read",
   list_sections: "docs:read",
@@ -1216,6 +1259,7 @@ const TOOL_SCOPES: Record<string, string> = {
 // Verbs whose success we push to audit_log. Reads are omitted — audit is
 // meant for "who changed what" not "who read what."
 const WRITE_VERBS = new Set([
+  "social_publish_post",
   "create_section",
   "append_section",
   "patch_section",
@@ -1352,7 +1396,7 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const result = await handler(args);
+      const result = await handler(args, token.user_id);
 
       if (WRITE_VERBS.has(name)) {
         void recordAudit({

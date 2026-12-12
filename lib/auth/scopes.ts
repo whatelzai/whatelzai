@@ -3,6 +3,7 @@
 // `blog:*` matches any `blog:*` scope; nested wildcards are not supported.
 
 export const SCOPES = {
+  social: ["prepare", "publish"],
   blog: ["read", "write", "publish", "delete"],
   newsletter: [
     "read",
@@ -52,6 +53,7 @@ export const SAFE_DEFAULT_SCOPES: readonly string[] = [
 // should never inherit without deliberate approval.
 export const ELEVATED_SCOPES: readonly string[] = [
   OWNER_SCOPE,
+  "social:publish",
   "newsletter:send",
   "newsletter:subscribers:manage",
   "blog:delete",
