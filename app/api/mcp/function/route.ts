@@ -1,7 +1,7 @@
 import { mcpOrigin } from "@/lib/mcp-host";
-import { findActiveToken } from "@/lib/auth/tokens";
+import { findActiveToken, touchTokenUsage } from "@/lib/auth/tokens";
 import { OWNER_SCOPE } from "@/lib/auth/scopes";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   getAllPosts,
   getPost,
@@ -1436,6 +1436,7 @@ async function checkAuth(req: NextRequest) {
       },
     );
   }
+  after(() => touchTokenUsage(credential.id));
   return null;
 }
 

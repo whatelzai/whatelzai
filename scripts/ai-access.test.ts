@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { describeSession, type SessionRecord } from "../lib/auth/ai-access";
+
+const now = Date.UTC(2026, 11, 14);
+const base: SessionRecord = {
+  id: "session",
+  name: "oauth-scoped-2026-08-01-56ccf2",
+  scopes: ["docs:read"],
+  created_at: "2026-08-01T00:00:00Z",
+  last_used_at: null,
+  expires_at: null,
+  revoked_at: null,
+  issue: [],
+  clients: [],
+};
+
+test("missing metadata is never used as proof of identity or activity", () => {
+  const view = describeSession(base, now);
+  assert.equal(view.source, "unknown");
+  assert.equal(view.title, "Unknown app");
+  assert.equal(view.used, null);
+  assert.equal(view.access, "Read only");
+  assert.equal(view.idle, true);
+  assert.equal(view.status, "Active");
+  assert.equal(
+    describeSession({ ...base, name: "Internal CLI" }, now).source,
+    "manual",
+  );
+});
+
+test("client reports cannot overwrite consent details or expose raw metadata", () => {
+  const view = describeSession(
+    {
+      ...base,
+      issue: [
+        {
+          user_agent: "Agent secret",
+          payload: {
+            app: "My\u202e App",
+            callbackHost: "chatgpt.com",
+            metadataHost: "https://bad.example/secret",
+            redirect_uri: "secret",
+          },
+        },
+      ],
+      clients: [{ payload: { app: "Codex/1.0 secret" } }],
+    },
+    now,
+  );
+  assert.equal(view.source, "consent");
+  assert.equal(view.title, "My App");
+  assert.equal(view.reported, "Codex");
+  assert.equal(view.callback, "chatgpt.com");
+  assert.equal(view.metadata, null);
+  assert.doesNotMatch(JSON.stringify(view), /secret|redirect_uri|user_agent/);
+});
+
+test("only recognisable hints are offered for old sessions", () => {
+  const view = (agent: string) =>
+    describeSession(
+      { ...base, issue: [{ user_agent: agent, payload: null }] },
+      now,
+    );
+  assert.equal(view("python-httpx").source, "unknown");
+  assert.equal(view("Muse/1").source, "agent");
+  assert.equal(view("OpenAI").title, "OpenAI");
+  assert.equal(
+    describeSession({ ...base, clients: [{ payload: { app: "Claude" } }] }, now)
+      .source,
+    "client",
+  );
+});
+
+test("revocation takes precedence, expiry is inclusive and elevated scopes remain visible", () => {
+  const old = {
+    ...base,
+    expires_at: new Date(now).toISOString(),
+    scopes: ["newsletter:*"],
+  };
+  const view = describeSession(old, now);
+  assert.equal(view.status, "Expired");
+  assert.equal(view.elevated, true);
+  assert.match(view.permissions, /Send newsletters/);
+  assert.equal(
+    describeSession({ ...old, revoked_at: old.created_at }, now).status,
+    "Revoked",
+  );
+  assert.equal(
+    describeSession({ ...base, scopes: ["*"] }, now).access,
+    "Full owner access",
+  );
+  assert.equal(
+    describeSession(
+      { ...base, last_used_at: new Date(now - 1).toISOString() },
+      now,
+    ).idle,
+    false,
+  );
+});

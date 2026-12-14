@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import ts from "typescript";
 import { isOwnerUser, isAdminRequest } from "../lib/admin-policy";
 import * as mcpHost from "../lib/mcp-host";
+import * as aiAccess from "../lib/auth/ai-access";
 import { domainRoute } from "../lib/domain-routing";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
@@ -59,8 +60,10 @@ function load(
 }
 function database(results: Record<string, { data: unknown; error?: unknown }>) {
   const calls: { table: string; key: string; value: unknown }[] = [];
+  const insertedIds = new Set<string>();
   return {
     calls,
+    insertedIds,
     client: {
       from(table: string) {
         const builder: Record<string, unknown> = {};
@@ -70,14 +73,24 @@ function database(results: Record<string, { data: unknown; error?: unknown }>) {
           "is",
           "update",
           "upsert",
-          "insert",
+          "order",
+          "limit",
         ])
           builder[method] = (key: string, value: unknown) => {
             calls.push({ table, key, value });
             return builder;
           };
+        let duplicate = false;
+        builder.insert = (row: { id: string }) => {
+          calls.push({ table, key: "insert", value: row });
+          duplicate = insertedIds.has(row.id);
+          insertedIds.add(row.id);
+          return builder;
+        };
+        builder.range = async () => results[table];
         builder.maybeSingle = async () => results[table];
-        builder.single = async () => results[table];
+        builder.single = async () =>
+          duplicate ? { data: null, error: { code: "23505" } } : results[table];
         return builder;
       },
     },
@@ -404,6 +417,65 @@ test("active MCP credentials require current owner binding, stored privilege and
   }
 });
 
+test("AI session listing and revocation are owner scoped and require a same-origin POST", async () => {
+  const id = "33333333-3333-4333-8333-333333333333";
+  const origin = "https://admin.whatelz.ai";
+  const sessions = { data: [] as unknown, count: 0 };
+  const db = database({ auth_tokens: sessions });
+  let user: typeof appOwner | null = appOwner;
+  const server = load("lib/auth/ai-access-server.ts", {
+    "server-only": {},
+    "@/lib/users": { ensureUserRow: async () => user },
+    "./mcp-owner": { isMcpOwner: async () => user === appOwner },
+    "./ai-access": aiAccess,
+    "@/lib/supabase-server": { supabaseAdmin: db.client },
+  });
+  const events: { actorId: string; resourceId: string; action: string }[] = [];
+  const route = load("app/api/admin/tokens/[id]/revoke/route.ts", {
+    "next/server": { NextResponse: MockResponse },
+    "@/lib/auth/ai-access-server": server,
+    "@/lib/supabase-server": { supabaseAdmin: db.client },
+    "@/lib/auth/audit": {
+      recordAudit: (event: (typeof events)[number]) => events.push(event),
+    },
+    "@/lib/rate-limit": { getClientIp: () => "127.0.0.1" },
+  });
+  const revoke = async (from: string, target = id) => {
+    const response = (await route.POST(
+      new Request(origin + "/api/admin/tokens/" + target + "/revoke", {
+        method: "POST",
+        headers: from ? { origin: from } : {},
+      }),
+      { params: Promise.resolve({ id: target }) },
+    )) as Response;
+    return response.status;
+  };
+  for (user of [null, { ...appOwner, id: OTHER }]) {
+    assert.equal(await server.accessOwner(), null);
+    assert.equal(await revoke(origin), 403);
+  }
+  user = appOwner;
+  assert.equal(await revoke(""), 403);
+  assert.equal(await revoke("https://example.test"), 403);
+  assert.equal(await revoke(origin, "bad-id"), 400);
+  assert.equal(db.calls.length, 0);
+  await server.loadSessions(await server.accessOwner());
+  assert.ok(db.calls.some((c) => c.key === "user_id" && c.value === OWNER));
+  assert.ok(db.calls.every((c) => !String(c.key).includes("token_hash")));
+  db.calls.length = 0;
+  sessions.data = { id, name: "Fixture" };
+  assert.equal(await revoke(origin), 200);
+  assert.ok(db.calls.some((c) => c.key === "user_id" && c.value === OWNER));
+  assert.ok(db.calls.some((c) => c.key === "id" && c.value === id));
+  assert.ok(db.calls.some((c) => c.key === "revoked_at" && c.value === null));
+  sessions.data = null;
+  assert.equal(await revoke(origin), 404);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].action, "tokens:revoke");
+  assert.equal(events[0].actorId, OWNER);
+  assert.equal(events[0].resourceId, id);
+});
+
 test("one-click OAuth consent binds the signed-in owner to the permissions shown", async (t) => {
   const client = await import("../lib/auth/oauth-client");
   const scopes = await import("../lib/auth/scopes");
@@ -411,13 +483,10 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
   const host = "admin.whatelz.ai";
   const origin = "https://" + host;
   const url = origin + "/oauth/authorize";
-  const redirect_uri = "https://example.test/callback";
+  const redirect_uri =
+    "https://example.test/private-callback?key=private-value";
   const client_id = client.registerClient(secret, "Notes & Co", [redirect_uri]);
-  const code_verifier = "v".repeat(43);
-  const code_challenge = (await import("node:crypto"))
-    .createHash("sha256")
-    .update(code_verifier)
-    .digest("base64url");
+  const { createHash, randomBytes } = await import("node:crypto");
   const db = database({
     system_config: { data: { value: secret } },
     users: { data: appOwner },
@@ -425,8 +494,10 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
   });
   let owner = true;
   let userId = OWNER;
+  const audits: { action: string; payload: Record<string, unknown> }[] = [];
   const shared = {
     "next/server": await import("next/server"),
+    "@/lib/auth/ai-access": aiAccess,
     "@/lib/supabase-server": { supabaseAdmin: db.client },
     "@/lib/auth/mcp-owner": { isMcpOwner: async () => owner },
     "@/lib/auth/scopes": scopes,
@@ -451,14 +522,16 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
       generateToken: () => "test",
       hashToken: () => "hash",
     },
-    "@/lib/auth/audit": { recordAudit: async () => {} },
+    "@/lib/auth/audit": {
+      recordAudit: (event: (typeof audits)[number]) => audits.push(event),
+    },
     "@/lib/rate-limit": { getClientIp: () => "127.0.0.1" },
   });
-  const get = (scope?: string) => {
+  const get = (scope?: string, verifier = "v".repeat(43)) => {
     const query = new URLSearchParams({
       client_id,
       redirect_uri,
-      code_challenge,
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
       response_type: "code",
       state: "test&state",
@@ -487,7 +560,8 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     ["* docs:read newsletter:send docs:read", ["docs:read"]],
     ["docs:read docs:write tokens:manage", ["docs:read", "docs:write"]],
   ] as const) {
-    const page = await get(requested);
+    const code_verifier = randomBytes(32).toString("base64url");
+    const page = await get(requested, code_verifier);
     assert.equal(page.status, 200);
     const html = await page.text();
     assert.match(html, /Notes &amp; Co/);
@@ -502,28 +576,50 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     const result = await post({ consent: readConsent(html) });
     assert.equal(result.status, 303);
     const callback = new URL(result.headers.get("location")!);
-    assert.equal(callback.origin + callback.pathname, redirect_uri);
+    assert.equal(callback.origin, "https://example.test");
+    assert.equal(callback.pathname, "/private-callback");
+    assert.equal(callback.searchParams.get("key"), "private-value");
     assert.equal(callback.searchParams.get("state"), "test&state");
     const code = callback.searchParams.get("code");
     assert.ok(code);
-    const issued = (await token.POST(
-      new Request(origin + "/oauth/token", {
-        method: "POST",
-        headers: { host },
-        body: new URLSearchParams({
-          code,
-          code_verifier,
-          client_id,
-          redirect_uri,
+    const exchange = () =>
+      token.POST(
+        new Request(origin + "/oauth/token", {
+          method: "POST",
+          headers: { host },
+          body: new URLSearchParams({
+            code,
+            code_verifier,
+            client_id,
+            redirect_uri,
+            client_name: "Untrusted replacement",
+          }),
         }),
-      }),
-    )) as Response;
+      ) as Promise<Response>;
+    const issued = await exchange();
     assert.equal(issued.status, 200);
     assert.deepEqual(
       (await issued.json()).scope.split(" ").sort(),
       [...expected].sort(),
     );
+    const audit = audits.at(-1)!;
+    assert.equal(audit.action, "tokens:issue:oauth");
+    assert.equal(audit.payload.app, "Notes & Co");
+    assert.equal(audit.payload.callbackHost, "example.test");
+    assert.equal(audit.payload.metadataHost, null);
+    assert.doesNotMatch(
+      JSON.stringify(audit),
+      /private-callback|private-value|Untrusted replacement/,
+    );
+    assert.ok(!JSON.stringify(audit).includes(client_id));
+    const replay = await exchange();
+    assert.equal(replay.status, 400);
+    assert.deepEqual(await replay.json(), { error: "invalid_grant" });
+    assert.equal(audits.length, db.insertedIds.size);
   }
+  assert.equal(db.insertedIds.size, 4);
+  for (const id of db.insertedIds)
+    assert.match(id, /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/);
   for (const invalid of ["unrecognized", "newsletter:send tokens:manage"]) {
     const page = await get(invalid);
     assert.doesNotMatch(await page.text(), /name="consent"|<button\b/);
@@ -575,6 +671,7 @@ test("OAuth code redemption rechecks the current owner before issuing credential
       auth_tokens: { data: { id: "issued-token" } },
     });
     const exports = load("app/api/oauth/token/route.ts", {
+      "@/lib/auth/ai-access": aiAccess,
       "@/lib/auth/mcp-owner": { isMcpOwner: async () => account === appOwner },
       "next/server": { NextResponse: MockResponse },
       "@/lib/admin-policy": ownerPolicy(OWNER),
@@ -620,12 +717,19 @@ test("legacy MCP rejects unbound secrets and narrow credentials; owner full-scop
   for (const [bearer, credential, expected] of [
     ["old-shared-secret", null, 401],
     ["whz_scoped", { scopes: ["blog:read"] }, 401],
-    ["whz_owner", { scopes: ["*"] }, 200],
+    ["whz_owner", { id: "legacy", scopes: ["*"] }, 200],
   ] as const) {
+    const touches: string[] = [];
     const exports = load(file, {
       ...mocks,
-      "next/server": { NextResponse: MockResponse },
-      "@/lib/auth/tokens": { findActiveToken: async () => credential },
+      "next/server": {
+        NextResponse: MockResponse,
+        after: (task: () => void) => task(),
+      },
+      "@/lib/auth/tokens": {
+        findActiveToken: async () => credential,
+        touchTokenUsage: (id: string) => touches.push(id),
+      },
       "@/lib/auth/scopes": { OWNER_SCOPE: "*" },
     });
     const response = (await exports.POST(
@@ -640,6 +744,7 @@ test("legacy MCP rejects unbound secrets and narrow credentials; owner full-scop
       }),
     )) as Response;
     assert.equal(response.status, expected);
+    assert.deepEqual(touches, expected === 200 ? ["legacy"] : []);
   }
 });
 
@@ -729,12 +834,17 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   const mocks = Object.fromEntries(imports.map((i) => [i.fileName, {}]));
   const scopes = ["docs:read"];
   const audit: string[] = [];
+  const hints: unknown[] = [];
   let writes = 0;
   const route = load(file, {
     ...mocks,
     "@/lib/mcp-compact": await import("../lib/mcp-compact"),
     "@/lib/auth/scopes": await import("../lib/auth/scopes"),
-    "next/server": { NextResponse: MockResponse },
+    "@/lib/auth/ai-access": aiAccess,
+    "next/server": {
+      NextResponse: MockResponse,
+      after: (task: () => void) => task(),
+    },
     "@/lib/auth/tokens": {
       findActiveToken: async () => ({ scopes, id: "test", user_id: OWNER }),
       touchTokenUsage: async () => {},
@@ -744,7 +854,10 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
       checkTokenRateLimit: () => ({ allowed: true }),
     },
     "@/lib/auth/audit": {
-      recordAudit: ({ action }: { action: string }) => audit.push(action),
+      recordAudit: (event: { action: string }) =>
+        event.action === "mcp:client"
+          ? hints.push(event)
+          : audit.push(event.action),
     },
     "@/lib/website-docs": {
       VALID_SLUGS: ["TEST"],
@@ -766,6 +879,17 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     request("tools/call", { name, arguments: args });
   const content = (response: { result: { content: { text: string }[] } }) =>
     JSON.parse(response.result.content[0].text);
+  for (const name of ["Claude Code/1.2.3 private-details", "unmatched", null])
+    await request("initialize", { clientInfo: { name } });
+  assert.deepEqual(JSON.parse(JSON.stringify(hints)), [
+    {
+      tokenId: "test",
+      actorType: "token",
+      actorId: "test",
+      action: "mcp:client",
+      payload: { app: "Claude Code" },
+    },
+  ]);
   const list = await request("tools/list", {});
   assert.deepEqual(
     list.result.tools.map((t: { name: string }) => t.name),

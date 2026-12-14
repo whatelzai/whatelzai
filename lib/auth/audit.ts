@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase-server";
+import { isIP } from "node:net";
 
 export type AuditActorType = "token" | "clerk" | "user" | "anon";
 
@@ -25,7 +26,7 @@ export async function recordAudit(event: AuditEvent): Promise<void> {
     resource_type: event.resourceType ?? null,
     resource_id: event.resourceId ?? null,
     payload: event.payload ?? null,
-    ip: event.ip ?? null,
+    ip: event.ip && isIP(event.ip) ? event.ip : null,
     user_agent: event.userAgent ?? null,
   });
   if (error) console.error("[audit] insert failed", error.message);

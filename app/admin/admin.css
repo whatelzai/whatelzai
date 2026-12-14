@@ -2560,6 +2560,7 @@ html:has(.admin-shell[data-admin-size="larger"]) {
 }
 .admin-profile-page .admin-settings-tabs a {
   flex: 1;
+  color: #606066;
   min-height: 44px;
   text-align: center;
   padding: 12px 8px;
@@ -2569,7 +2570,11 @@ html:has(.admin-shell[data-admin-size="larger"]) {
 }
 .admin-profile-page .admin-settings-tabs a[aria-current] {
   background: #fff;
-  box-shadow: 0 1px 4px #0001;
+  color: inherit;
+  box-shadow: none;
+}
+.admin-shell #admin-main .admin-profile-page .access-heading {
+  font-size: clamp(1.5rem, 3vw, 1.75rem);
 }
 .admin-profile-page .admin-settings-sections {
   display: grid;

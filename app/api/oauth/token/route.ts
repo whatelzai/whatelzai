@@ -7,6 +7,23 @@ import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { recordAudit } from "@/lib/auth/audit";
 import { getClientIp, type RateLimitTier } from "@/lib/rate-limit";
 import { OWNER_SCOPE } from "@/lib/auth/scopes";
+import { displayName } from "@/lib/auth/ai-access";
+
+// Reusing the same signed grant must never create another session after
+// revocation. The existing primary key makes this atomic across instances.
+function grantId(secret: string, payload: string) {
+  const hex = crypto
+    .createHmac("sha256", secret)
+    .update("whatelz-session-v1:" + payload)
+    .digest("hex");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    "8" + hex.slice(13, 16),
+    "8" + hex.slice(17, 20),
+    hex.slice(20, 32),
+  ].join("-");
+}
 
 // Token TTL — 1 year on the wire (informational for the client). Tokens
 // are persisted with expires_at = null so they don't hard-expire; revoke
@@ -66,18 +83,10 @@ export async function POST(req: NextRequest) {
   if (sign(secret, payload) !== sig)
     return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
 
-  const binding = payload.split(".")[5];
-  if (
-    binding &&
-    binding !==
-      sign(
-        secret,
-        JSON.stringify([
-          String(form.get("client_id") ?? ""),
-          String(form.get("redirect_uri") ?? ""),
-        ]),
-      )
-  )
+  const [, , , , , binding, app] = payload.split(".");
+  const clientId = String(form.get("client_id") ?? "");
+  const redirect = String(form.get("redirect_uri") ?? "");
+  if (binding && binding !== sign(secret, JSON.stringify([clientId, redirect])))
     return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
   const [challenge, method, issuedAt, userId] = payload.split(".");
   if (Number(issuedAt) < Math.floor(Date.now() / 1000) - 600)
@@ -125,6 +134,7 @@ export async function POST(req: NextRequest) {
   const { data: inserted, error } = await supabaseAdmin
     .from("auth_tokens")
     .insert({
+      id: grantId(secret, payload),
       user_id: userId,
       token_hash: hashToken(token),
       name,
@@ -135,13 +145,12 @@ export async function POST(req: NextRequest) {
     .select("id")
     .single();
 
+  if (error?.code === "23505")
+    return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
   if (error || !inserted)
-    return NextResponse.json(
-      { error: "server_error", reason: error?.message ?? "insert_failed" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "server_error" }, { status: 500 });
 
-  void recordAudit({
+  await recordAudit({
     tokenId: (inserted as { id: string }).id,
     actorType: "token",
     actorId: (inserted as { id: string }).id,
@@ -151,6 +160,15 @@ export async function POST(req: NextRequest) {
     payload: {
       name,
       via: "oauth",
+      ...(binding && app
+        ? {
+            app: displayName(Buffer.from(app, "base64url").toString()),
+            callbackHost: new URL(redirect).host,
+            metadataHost: clientId.startsWith("https://")
+              ? new URL(clientId).host
+              : null,
+          }
+        : {}),
       issued_at: now,
       scopes,
       tier: rateLimitTier,
