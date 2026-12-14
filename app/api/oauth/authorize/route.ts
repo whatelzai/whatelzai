@@ -112,7 +112,8 @@ function page(body: string, extraScript?: string): NextResponse {
       "Content-Type": "text/html",
       "Cache-Control": "no-store",
       "X-Frame-Options": "DENY",
-      "Referrer-Policy": "no-referrer",
+      // Keep Origin on the consent POST without exposing OAuth query parameters.
+      "Referrer-Policy": "strict-origin",
     },
   });
 }
