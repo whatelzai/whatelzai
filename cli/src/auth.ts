@@ -174,7 +174,7 @@ export async function login(
   const port = await getFreePort();
   const redirectUri = `http://127.0.0.1:${port}/callback`;
 
-  const authUrl = new URL(`${ORIGIN}/api/oauth/authorize`);
+  const authUrl = new URL(`${ORIGIN}/oauth/authorize`);
   authUrl.searchParams.set("redirect_uri", redirectUri);
   authUrl.searchParams.set("state", state);
   authUrl.searchParams.set("code_challenge", challenge);
@@ -190,8 +190,9 @@ export async function login(
 
   const form = new URLSearchParams();
   form.set("code", code);
+  form.set("redirect_uri", redirectUri);
   form.set("code_verifier", verifier);
-  const res = await fetch(`${ORIGIN}/api/oauth/token`, {
+  const res = await fetch(`${ORIGIN}/oauth/token`, {
     method: "POST",
     body: form,
   });

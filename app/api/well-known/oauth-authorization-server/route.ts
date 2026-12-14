@@ -6,9 +6,9 @@ export async function GET(req: Request) {
   if (!base) return new Response(null, { status: 404 });
   return jsonWithCors({
     issuer: base,
-    authorization_endpoint: `${base}/api/oauth/authorize`,
-    token_endpoint: `${base}/api/oauth/token`,
-    registration_endpoint: `${base}/api/oauth/register`,
+    authorization_endpoint: `${base}/oauth/authorize`,
+    token_endpoint: `${base}/oauth/token`,
+    registration_endpoint: `${base}/oauth/register`,
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code"],
     code_challenge_methods_supported: ["S256"],

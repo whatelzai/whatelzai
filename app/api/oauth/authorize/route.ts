@@ -12,18 +12,7 @@ import {
   isElevatedScope,
 } from "@/lib/auth/scopes";
 
-// SPRINT-107 flow branching:
-//   client_id present  → registered OAuth client (claude.ai etc.) → checkbox
-//                        consent page. Safe defaults pre-checked, elevated
-//                        scopes shown unchecked with warning label. If the
-//                        client passed scope=, that becomes the initial
-//                        checked set (filtered to known scopes).
-//   client_id absent   → legacy CLI (whatelz login). One-click owner-scope
-//                        Authorize button, unchanged pre-SPRINT-107 behavior.
-//
-// This preserves interactive CLI ergonomics while making claude.ai connectors
-// safe-by-default.
-
+import { clientName, escapeHtml } from "@/lib/auth/oauth-client";
 function sign(secret: string, payload: string): string {
   return crypto
     .createHmac("sha256", secret)
@@ -38,7 +27,7 @@ interface AuthorizeParams {
   code_challenge: string;
   code_challenge_method: string;
   scope: string; // space-separated
-  client_id: string; // presence toggles legacy vs registered flow
+  client_id: string;
 }
 
 const VALID_SCOPE_SET = new Set<string>([OWNER_SCOPE, ...ALL_SCOPES]);
@@ -74,7 +63,7 @@ function page(body: string, extraScript?: string): NextResponse {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Connect to Claude — whatelz.ai</title>
+  <title>Connect to Whatelz — whatelz.ai</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #fafafa; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1rem; }
@@ -110,13 +99,20 @@ function page(body: string, extraScript?: string): NextResponse {
   ${extraScript ? `<script>${extraScript}</script>` : ""}
 </body>
 </html>`;
-  return new NextResponse(html, { headers: { "Content-Type": "text/html" } });
+  return new NextResponse(html, {
+    headers: {
+      "Content-Type": "text/html",
+      "Cache-Control": "no-store",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }
 
 function signInPage(currentUrl: string): NextResponse {
   const signIn = `/sign-in?redirect_url=${encodeURIComponent(currentUrl)}`;
   return page(`
-    <h1>Connect to Claude</h1>
+    <h1>Connect to Whatelz</h1>
     <p>Sign in to whatelz.ai first — the connector is authorized against your admin account.</p>
     <a class="btn" href="${signIn}">Sign in to continue</a>
   `);
@@ -136,34 +132,8 @@ function missingConfigPage(): NextResponse {
   `);
 }
 
-// Legacy one-click page — used when no client_id (whatelz CLI). Unchanged
-// pre-SPRINT-107 behavior: instant owner-scope Authorize.
-function legacyConsentPage(
-  p: AuthorizeParams,
-  email: string,
-  error: boolean,
-): NextResponse {
-  return page(`
-    <h1>Connect Claude to whatelz.ai</h1>
-    <p>Grant this Claude workspace full owner access to your whatelz tools — testimonials, offers, hackathons, dashboard cards, website docs, newsletter, and services.</p>
-    ${error ? `<div class="error">Something went wrong signing the connection. Try again.</div>` : ""}
-    <div class="signed">
-      <span class="signed-label">Signed in as</span>
-      <span class="signed-email">${email || "admin"}</span>
-    </div>
-    <form method="POST" action="/api/oauth/authorize">
-      <input type="hidden" name="redirect_uri"          value="${p.redirect_uri}" />
-      <input type="hidden" name="state"                 value="${p.state}" />
-      <input type="hidden" name="code_challenge"        value="${p.code_challenge}" />
-      <input type="hidden" name="code_challenge_method" value="${p.code_challenge_method}" />
-      <input type="hidden" name="scope"                 value="${OWNER_SCOPE}" />
-      <input type="hidden" name="client_id"             value="" />
-      <button type="submit">Authorize Claude</button>
-    </form>
-  `);
-}
-
 function checkboxConsentPage(
+  name: string,
   p: AuthorizeParams,
   email: string,
   preChecked: Set<string>,
@@ -212,28 +182,27 @@ function checkboxConsentPage(
 
   return page(
     `
-    <h1>Connect Claude to whatelz.ai</h1>
+    <h1>Connect ${escapeHtml(name)} to Whatelz</h1>
     <p>
-      This client wants access to your whatelz tools.
-      ${p.client_id ? `<span class="client-badge">${p.client_id}</span>` : ""}
+      App name supplied by client. Return address <bdi>${escapeHtml(p.redirect_uri)}</bdi>
     </p>
     <p style="color:#71717a;font-size:0.8125rem;">Safe defaults are pre-ticked. Elevated scopes (owner, send, delete, subscriber management) require your explicit approval — untick anything you don't want granted.</p>
     ${error ? `<div class="error">Something went wrong signing the connection. Try again.</div>` : ""}
     <div class="signed">
       <span class="signed-label">Signed in as</span>
-      <span class="signed-email">${email || "admin"}</span>
+      <span class="signed-email">${escapeHtml(email)}</span>
     </div>
     <div id="elev-warn" class="warn">⚠️ You are granting elevated scopes. This client will be able to perform destructive or high-impact actions.</div>
-    <form method="POST" action="/api/oauth/authorize" id="authform">
-      <input type="hidden" name="redirect_uri"          value="${p.redirect_uri}" />
-      <input type="hidden" name="state"                 value="${p.state}" />
-      <input type="hidden" name="code_challenge"        value="${p.code_challenge}" />
-      <input type="hidden" name="code_challenge_method" value="${p.code_challenge_method}" />
-      <input type="hidden" name="client_id"             value="${p.client_id}" />
+    <form method="POST" action="/oauth/authorize" id="authform">
+      <input type="hidden" name="redirect_uri"          value="${escapeHtml(p.redirect_uri)}" />
+      <input type="hidden" name="state"                 value="${escapeHtml(p.state)}" />
+      <input type="hidden" name="code_challenge"        value="${escapeHtml(p.code_challenge)}" />
+      <input type="hidden" name="code_challenge_method" value="${escapeHtml(p.code_challenge_method)}" />
+      <input type="hidden" name="client_id"             value="${escapeHtml(p.client_id)}" />
       ${ownerBlock}
       ${groupsHtml}
       <button type="submit">Authorize with checked scopes</button>
-    </form>
+    <a href="/">Cancel</a></form>
   `,
     script,
   );
@@ -289,17 +258,21 @@ export async function GET(req: NextRequest) {
   const secret = await getOauthCodeSecret();
   if (!secret) return missingConfigPage();
 
-  // No client_id → legacy CLI (whatelz login). One-click owner-scope.
-  if (!params.client_id) {
-    return legacyConsentPage(
-      params,
-      gate.user.email,
-      u.searchParams.has("error"),
-    );
-  }
-
+  const name = clientName(secret, params.client_id, params.redirect_uri);
+  if (
+    !name ||
+    params.code_challenge_method !== "S256" ||
+    !/^[\w-]{43}$/.test(params.code_challenge)
+  )
+    return new NextResponse("Invalid request. Reconnect the app.", {
+      status: 400,
+    });
   const preChecked = initialCheckedScopes(params.scope);
+  for (const scope of preChecked)
+    if (scope === OWNER_SCOPE || isElevatedScope(scope))
+      preChecked.delete(scope);
   return checkboxConsentPage(
+    name,
     params,
     gate.user.email,
     preChecked,
@@ -329,37 +302,33 @@ export async function POST(req: NextRequest) {
   if (!secret) return missingConfigPage();
 
   // Scope selection precedence:
-  //   1. Registered client (client_id present) → union of checkbox 'scope'
-  //      + owner checkbox — the user's final consent.
-  //   2. Legacy client (no client_id) → single hidden 'scope' value (owner).
-  let grantedScopes: string[] = [];
-  if (client_id) {
-    const checked = form.getAll("scope").map(String);
-    const ownerChecked = form.get("scope_owner") ? [OWNER_SCOPE] : [];
-    // Filter unknown + de-dup. If owner ticked, that's the effective grant.
-    const set = new Set(
-      filterKnownScopes([...checked, ...ownerChecked].join(" ")),
+  if (
+    req.headers.get("origin") !== mcpOrigin(req) ||
+    !clientName(secret, client_id, redirect_uri) ||
+    code_challenge_method !== "S256" ||
+    !/^[\w-]{43}$/.test(code_challenge)
+  )
+    return new NextResponse("Invalid authorization request", { status: 400 });
+  const checked = form.getAll("scope").map(String);
+  const ownerChecked = form.get("scope_owner") ? [OWNER_SCOPE] : [];
+  // Filter unknown + de-dup. If owner ticked, that's the effective grant.
+  const set = new Set(
+    filterKnownScopes([...checked, ...ownerChecked].join(" ")),
+  );
+  const grantedScopes = Array.from(set);
+  // If user unchecked everything, refuse — don't silently mint an owner token.
+  if (grantedScopes.length === 0) {
+    return new NextResponse(
+      "Select at least one permission. Go back to try again.",
+      { status: 400 },
     );
-    grantedScopes = Array.from(set);
-    // If user unchecked everything, refuse — don't silently mint an owner token.
-    if (grantedScopes.length === 0) {
-      const redirect = new URL(req.url);
-      redirect.searchParams.set("error", "no_scopes_selected");
-      return NextResponse.redirect(redirect.toString(), { status: 303 });
-    }
-  } else {
-    // Legacy flow — hidden field carries owner scope.
-    const scopeRaw = String(form.get("scope") ?? OWNER_SCOPE);
-    const filtered = filterKnownScopes(scopeRaw);
-    grantedScopes = filtered.length > 0 ? filtered : [OWNER_SCOPE];
   }
-
   const scopesForCode = grantedScopes.join(" ");
 
   const now = Math.floor(Date.now() / 1000);
   // Payload segments: challenge . method . iat . user_id . scope_b64
   const scopeSegment = "." + Buffer.from(scopesForCode).toString("base64url");
-  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}`;
+  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}.${sign(secret, JSON.stringify([client_id, redirect_uri]))}`;
   const code = `${Buffer.from(payload).toString("base64url")}.${sign(secret, payload)}`;
 
   const redirect = new URL(redirect_uri);
