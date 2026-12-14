@@ -1317,7 +1317,7 @@ export async function POST(req: NextRequest) {
   const bearer = /^Bearer\s+(\S+)$/.exec(authHeader);
   if (!bearer) return unauthorized(req, "missing_bearer_token");
 
-  const token = await findActiveToken(bearer[1]);
+  const token = await findActiveToken(bearer[1], "mcp");
   if (!token) return unauthorized(req, "invalid_token");
 
   const ip = getClientIp(req);

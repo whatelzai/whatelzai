@@ -41,7 +41,12 @@ function load(
             ? mocks[name]
             : nodeRequire(name),
       Buffer,
-      process: { env: { WHATELZ_OWNER_USER_ID: owner } },
+      process: {
+        env: {
+          WHATELZ_OWNER_USER_ID: owner,
+          WHATELZ_MCP_OWNER_EMAIL: "owner@example.test",
+        },
+      },
       URL,
       Headers,
       Response,
@@ -388,10 +393,14 @@ test("active MCP credentials require current owner binding, stored privilege and
       users: { data: account },
     });
     const exports = load("lib/auth/tokens.ts", {
+      "@/lib/auth/mcp-owner": { isMcpOwner: async () => account === appOwner },
       "@/lib/admin-policy": ownerPolicy(OWNER),
       "@/lib/supabase-server": { supabaseAdmin: db.client },
     });
-    assert.equal(!!(await exports.findActiveToken("whz_example")), allowed);
+    assert.equal(
+      !!(await exports.findActiveToken("whz_example", "mcp")),
+      allowed,
+    );
   }
 });
 
@@ -415,6 +424,7 @@ test("OAuth code redemption rechecks the current owner before issuing credential
       auth_tokens: { data: { id: "issued-token" } },
     });
     const exports = load("app/api/oauth/token/route.ts", {
+      "@/lib/auth/mcp-owner": { isMcpOwner: async () => account === appOwner },
       "next/server": { NextResponse: MockResponse },
       "@/lib/admin-policy": ownerPolicy(OWNER),
       "@/lib/supabase-server": { supabaseAdmin: db.client },
@@ -667,4 +677,33 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   assert.ok(
     JSON.stringify(list.result.tools).length < JSON.stringify(full).length / 10,
   );
+});
+
+test("Whatelz MCP needs the verified configured mailbox and the same privileged owner", async () => {
+  const account = { ...appOwner, supabase_auth_user_id: "verified-id" };
+  const verified = {
+    id: "verified-id",
+    email: "Owner@EXAMPLE.test",
+    email_confirmed_at: "2026-01-01",
+  };
+  for (const [owner, user, ok] of [
+    [account, verified, true],
+    [{ ...account, id: OTHER }, verified, false],
+    [{ ...account, role: "member" }, verified, false],
+    [account, { ...verified, id: "foreign" }, false],
+    [account, { ...verified, email: "other@example.test" }, false],
+    [account, { ...verified, email_confirmed_at: null }, false],
+    [account, { ...verified, banned_until: "2999-01-01" }, false],
+    [account, null, false],
+  ] as const) {
+    const mod = load("lib/auth/mcp-owner.ts", {
+      "@/lib/admin-policy": ownerPolicy(OWNER),
+      "@/lib/supabase-server": {
+        supabaseAdmin: {
+          auth: { admin: { getUserById: async () => ({ data: { user } }) } },
+        },
+      },
+    });
+    assert.equal(await mod.isMcpOwner(owner), ok);
+  }
 });

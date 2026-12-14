@@ -1,5 +1,5 @@
 import { mcpOrigin } from "@/lib/mcp-host";
-import { isOwnerUser } from "@/lib/admin-policy";
+import { isMcpOwner } from "@/lib/auth/mcp-owner";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase-server";
@@ -89,11 +89,11 @@ export async function POST(req: NextRequest) {
   // a code minted for a user that was later demoted or deleted.
   const { data: userRow } = await supabaseAdmin
     .from("users")
-    .select("id, role")
+    .select("id, role, supabase_auth_user_id")
     .eq("id", userId)
     .maybeSingle();
 
-  if (!isOwnerUser(userRow))
+  if (!(await isMcpOwner(userRow)))
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   // Scope decode. Missing / empty → owner default (backwards compat).

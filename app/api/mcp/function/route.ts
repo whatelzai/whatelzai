@@ -1423,9 +1423,8 @@ async function checkAuth(req: NextRequest) {
   // This legacy tool catalogue has no per-tool scope enforcement. Only the
   // configured owner's full-scope, revocable tokens may use it. Narrow tokens
   // use /mcp, which checks individual tool scopes.
-  const credential = token ? await findActiveToken(token) : null;
+  const credential = token ? await findActiveToken(token, "mcp") : null;
   if (!credential || !credential.scopes.includes(OWNER_SCOPE)) {
-
     const resourceMetadata = `${mcpOrigin(req)}/api/mcp/function/.well-known/oauth-protected-resource`;
     return NextResponse.json(
       { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized" } },
