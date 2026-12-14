@@ -1,7 +1,8 @@
 import { compactTools, resolveCall } from "@/lib/mcp-compact";
 import { mcpOrigin } from "@/lib/mcp-host";
 import { preparePost, publishPost } from "@/lib/social/publish";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
+import { clientHint } from "@/lib/auth/ai-access";
 import { findActiveToken, touchTokenUsage } from "@/lib/auth/tokens";
 import { matchesScope } from "@/lib/auth/scopes";
 import { recordAudit } from "@/lib/auth/audit";
@@ -1337,7 +1338,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  void touchTokenUsage(token.id);
+  after(() => touchTokenUsage(token.id));
 
   const body = await req.json().catch(() => null);
   if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") {
@@ -1355,6 +1356,17 @@ export async function POST(req: NextRequest) {
 
   try {
     if (method === "initialize") {
+      const app = clientHint(params?.clientInfo?.name);
+      if (app)
+        after(() =>
+          recordAudit({
+            tokenId: token.id,
+            actorType: "token",
+            actorId: token.id,
+            action: "mcp:client",
+            payload: { app },
+          }),
+        );
       return NextResponse.json({
         jsonrpc: "2.0",
         id,

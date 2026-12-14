@@ -148,6 +148,7 @@ export const chinese: Record<string, string> = {
   Build: "打造",
   "Release notes": "更新说明",
   Preferences: "偏好设置",
+  "AI access": "AI 访问权限",
   "Settings sections": "设置页面",
   "View all release notes": "查看全部更新",
   "Latest three releases": "最近三条更新",

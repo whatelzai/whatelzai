@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth/server";
-import { withSessionAdmin } from "@/lib/auth/withAuth";
+import { accessOwner } from "@/lib/auth/ai-access-server";
+import { mcpOrigin } from "@/lib/mcp-host";
 import { recordAudit } from "@/lib/auth/audit";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { getClientIp } from "@/lib/rate-limit";
@@ -9,29 +9,36 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-export const POST = withSessionAdmin<Context>(async (req, { params }) => {
+export async function POST(req: Request, { params }: Context) {
+  const origin = req.headers.get("origin");
+  if (!origin || origin !== (mcpOrigin(req) ?? new URL(req.url).origin))
+    return NextResponse.json({ error: "invalid_origin" }, { status: 403 });
+  const userId = await accessOwner();
+  if (!userId)
+    return NextResponse.json({ error: "owner_required" }, { status: 403 });
   const { id } = await params;
-  if (!id) return NextResponse.json({ error: "id_required" }, { status: 400 });
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))
+    return NextResponse.json({ error: "invalid_id" }, { status: 400 });
 
   const { data, error } = await supabaseAdmin
     .from("auth_tokens")
     .update({ revoked_at: new Date().toISOString() })
     .eq("id", id)
+    .eq("user_id", userId)
     .is("revoked_at", null)
     .select("id, name")
     .maybeSingle();
 
   if (error)
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: "revoke_failed" }, { status: 500 });
   if (!data)
     return NextResponse.json(
       { error: "not_found_or_already_revoked" },
       { status: 404 },
     );
 
-  const { userId } = await auth();
   const row = data as { id: string; name: string };
-  void recordAudit({
+  await recordAudit({
     actorType: "user",
     actorId: userId ?? null,
     action: "tokens:revoke",
@@ -43,4 +50,4 @@ export const POST = withSessionAdmin<Context>(async (req, { params }) => {
   });
 
   return NextResponse.json({ ok: true });
-});
+}

@@ -5,7 +5,7 @@ import { adminUrl } from "@/lib/admin-url";
 export function SettingsTabs({
   active,
 }: {
-  active: "preferences" | "releases";
+  active: "preferences" | "releases" | "access";
 }) {
   const { t } = useAdminPreferences();
   return (
@@ -15,6 +15,12 @@ export function SettingsTabs({
         aria-current={active === "preferences" ? "page" : undefined}
       >
         {t("Preferences")}
+      </Link>
+      <Link
+        href={adminUrl("/admin/profile/ai-access")}
+        aria-current={active === "access" ? "page" : undefined}
+      >
+        {t("AI access")}
       </Link>
       <Link
         href={adminUrl("/admin/profile?tab=releases")}

@@ -243,9 +243,11 @@ export async function POST(req: NextRequest) {
 
   const scopesForCode = scopes.join(" ");
   const now = Math.floor(Date.now() / 1000);
-  // Payload segments: challenge . method . iat . user_id . scope_b64
+  // Include the name shown at consent in the signed grant. Never fetch or
+  // trust replacement app metadata supplied during token exchange.
   const scopeSegment = "." + Buffer.from(scopesForCode).toString("base64url");
-  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}.${sign(secret, JSON.stringify([client_id, redirect_uri]))}`;
+  const app = Buffer.from(request.name).toString("base64url");
+  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}.${sign(secret, JSON.stringify([client_id, redirect_uri]))}.${app}`;
   const code = `${Buffer.from(payload).toString("base64url")}.${sign(secret, payload)}`;
 
   const redirect = new URL(redirect_uri);
