@@ -7,7 +7,11 @@ import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { recordAudit } from "@/lib/auth/audit";
 import { getClientIp, type RateLimitTier } from "@/lib/rate-limit";
 import { OWNER_SCOPE } from "@/lib/auth/scopes";
-import { displayName } from "@/lib/auth/ai-access";
+import {
+  clientHint,
+  displayName,
+  providerAtSignIn,
+} from "@/lib/auth/ai-access";
 
 // Reusing the same signed grant must never create another session after
 // revocation. The existing primary key makes this atomic across instances.
@@ -83,7 +87,7 @@ export async function POST(req: NextRequest) {
   if (sign(secret, payload) !== sig)
     return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
 
-  const [, , , , , binding, app] = payload.split(".");
+  const [, , , , , binding, app, label] = payload.split(".");
   const clientId = String(form.get("client_id") ?? "");
   const redirect = String(form.get("redirect_uri") ?? "");
   if (binding && binding !== sign(secret, JSON.stringify([clientId, redirect])))
@@ -129,7 +133,29 @@ export async function POST(req: NextRequest) {
   const token = generateToken();
   const now = new Date().toISOString();
   const scopePrefix = isOwnerScope ? "oauth" : "oauth-scoped";
-  const name = `${scopePrefix}-${new Date().toISOString().slice(0, 10)}-${crypto.randomBytes(3).toString("hex")}`;
+  const registration = binding
+    ? {
+        app: app ? displayName(Buffer.from(app, "base64url").toString()) : null,
+        ownerLabel: label
+          ? displayName(Buffer.from(label, "base64url").toString())
+          : null,
+        callbackHost: new URL(redirect).host,
+        metadataHost: clientId.startsWith("https://")
+          ? new URL(clientId).host
+          : null,
+        registration: clientId.startsWith("https://")
+          ? "CIMD"
+          : clientId
+            ? "DCR"
+            : "Local",
+      }
+    : null;
+  const provider = registration && providerAtSignIn(registration);
+  const agent = clientHint(req.headers.get("user-agent"));
+  const title = provider?.title ?? agent;
+  // Persist the display label atomically with the credential. The audit
+  // record can be unavailable or expire before the OAuth session does.
+  const name = `${scopePrefix}-${now.slice(0, 10)}-${crypto.randomBytes(3).toString("hex")}${title ? " · " + title : ""}`;
 
   const { data: inserted, error } = await supabaseAdmin
     .from("auth_tokens")
@@ -160,21 +186,15 @@ export async function POST(req: NextRequest) {
     payload: {
       name,
       via: "oauth",
-      ...(binding && app
-        ? {
-            app: displayName(Buffer.from(app, "base64url").toString()),
-            callbackHost: new URL(redirect).host,
-            metadataHost: clientId.startsWith("https://")
-              ? new URL(clientId).host
-              : null,
-          }
-        : {}),
+      ...registration,
+      provider: title,
+      providerSource: provider?.source ?? (agent ? "agent" : "unknown"),
       issued_at: now,
       scopes,
       tier: rateLimitTier,
     },
     ip: getClientIp(req),
-    userAgent: req.headers.get("user-agent"),
+    userAgent: agent,
   });
 
   // Return the granted scope back to the client per RFC 6749 §5.1 (space-
