@@ -158,6 +158,12 @@ export default function AIBusinessPage() {
           label: "Products",
           links: [
             {
+              href: "/admin/ai-business/costs",
+              label: "Subscriptions & domains",
+              description:
+                "Review spending, upcoming renewals and domain details.",
+            },
+            {
               href: "/admin/playbook",
               label: "The playbook",
               description: "View your digital product.",
