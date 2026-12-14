@@ -1,0 +1,91 @@
+.costs {
+  max-width: 68rem;
+  margin: auto;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.costStats,
+.costLine,
+.costEdit form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.costStats {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  background: #faca141a;
+  border-radius: 1rem;
+}
+.costStats strong {
+  display: block;
+  font-size: clamp(1.4rem, 4vw, 2rem);
+}
+.costs p,
+.costs small {
+  opacity: 0.76;
+  font-size: 0.92rem;
+  margin: 0.5rem 0;
+}
+.costs h2 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  margin-top: 2rem;
+}
+.costs article {
+  border-top: 1px solid #8885;
+  padding: 1rem 0;
+}
+.costLine {
+  grid-template-columns: 2fr 1fr 1.6fr 1.6fr;
+}
+.costLine .soon {
+  background: #ffda52;
+  color: #242212;
+  border-radius: 0.35rem;
+  padding: 0.15rem 0.4rem;
+}
+.costEdit button {
+  cursor: pointer;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #8886;
+  border-radius: 0.6rem;
+  margin-right: 0.6rem;
+}
+.costEdit form {
+  margin: 1rem 0;
+}
+.costEdit form button,
+.costs > .costEdit > button {
+  background: #ffd226;
+  color: #222;
+  font-weight: 600;
+  min-height: 44px;
+}
+.costEdit :is(input, select, textarea) {
+  display: block;
+  background: transparent;
+  color: inherit;
+  border: 1px solid #8888;
+  border-radius: 0.6rem;
+  padding: 0.6rem;
+  width: 100%;
+  margin-top: 0.3rem;
+  font-size: 1rem;
+}
+.costEdit .wide {
+  grid-column: 1/-1;
+}
+@media (max-width: 700px) {
+  .costLine,
+  .costStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .costStats div:last-child {
+    grid-column: 1/-1;
+  }
+  .costEdit form {
+    grid-template-columns: 1fr;
+  }
+}
