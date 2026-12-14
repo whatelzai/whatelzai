@@ -13,7 +13,19 @@ const base: SessionRecord = {
   revoked_at: null,
   issue: [],
   clients: [],
+  writes: [],
 };
+
+test("a past write is a hint and never identifies an unknown grant", () => {
+  const view = describeSession(
+    { ...base, writes: [{ user_agent: "claude-code/1.0 private-data" }] },
+    now,
+  );
+  assert.equal(view.writeHint, "Claude Code");
+  assert.equal(view.title, "Unknown app");
+  assert.equal(view.source, "unknown");
+  assert.doesNotMatch(JSON.stringify(view), /private-data/);
+});
 
 test("missing metadata is never used as proof of identity or activity", () => {
   const view = describeSession(base, now);

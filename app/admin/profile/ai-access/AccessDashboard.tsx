@@ -214,7 +214,9 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
                     </span>
                     {s.oauth && (
                       <span className="block text-xs text-zinc-600 [overflow-wrap:anywhere]">
-                        {s.callback || labels[s.source]}
+                        {s.source === "unknown" && s.writeHint
+                          ? `Last recorded write from ${s.writeHint} (unverified)`
+                          : s.callback || labels[s.source]}
                       </span>
                     )}
                   </span>
@@ -256,6 +258,12 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
                       <>
                         <dt className="text-zinc-600">Client report</dt>
                         <dd>{s.reported} (unverified)</dd>
+                      </>
+                    )}
+                    {s.writeHint && (
+                      <>
+                        <dt className="text-zinc-600">Last write client</dt>
+                        <dd>{s.writeHint} (unverified)</dd>
                       </>
                     )}
                     <dt className="text-zinc-600">

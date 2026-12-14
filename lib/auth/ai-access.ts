@@ -31,6 +31,7 @@ export type SessionRecord = {
   revoked_at: string | null;
   issue: { user_agent: string | null; payload: unknown }[];
   clients: { payload: unknown }[];
+  writes: { user_agent: string | null }[];
 };
 
 // Only retain a product hint from clientInfo and historical user agents.
@@ -127,6 +128,7 @@ export function describeSession(row: SessionRecord, now: number) {
     callback: host(details?.callbackHost),
     metadata: host(details?.metadataHost),
     reported,
+    writeHint: clientHint(row.writes[0]?.user_agent),
     scopes: row.scopes,
     permissions: permissionText(row.scopes),
     started: row.created_at,
