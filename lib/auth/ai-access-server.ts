@@ -11,18 +11,21 @@ export async function accessOwner() {
 
 export async function loadSessions(ownerId: string) {
   const rows: SessionRecord[] = [];
-  // Embed at most one issuance and the last reported client per credential.
+  // Only take the latest hint per source. Never load write payloads.
   // Left joins preserve older sessions which have no audit record.
   for (;;) {
     const { data, error, count } = await supabaseAdmin
       .from("auth_tokens")
       .select(
-        "id,name,scopes,created_at,last_used_at,expires_at,revoked_at,issue:audit_log(user_agent,payload),clients:audit_log(payload)",
+        "id,name,scopes,created_at,last_used_at,expires_at,revoked_at,issue:audit_log(user_agent,payload),clients:audit_log(payload),writes:audit_log(user_agent)",
         { count: "exact" },
       )
       .eq("user_id", ownerId)
       .eq("issue.action", "tokens:issue:oauth")
       .eq("clients.action", "mcp:client")
+      .eq("writes.resource_type", "mcp_verb")
+      .order("created_at", { ascending: false, referencedTable: "writes" })
+      .limit(1, { referencedTable: "writes" })
       .order("created_at", { ascending: false, referencedTable: "clients" })
       .limit(1, { referencedTable: "clients" })
       .limit(1, { referencedTable: "issue" })
