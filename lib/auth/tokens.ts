@@ -1,3 +1,4 @@
+import { isMcpOwner } from "@/lib/auth/mcp-owner";
 import { isOwnerUser } from "@/lib/admin-policy";
 import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase-server";
@@ -26,6 +27,7 @@ export function hashToken(token: string): string {
 
 export async function findActiveToken(
   token: string,
+  audience: "api" | "mcp" = "api",
 ): Promise<AuthToken | null> {
   const { data } = await supabaseAdmin
     .from("auth_tokens")
@@ -41,10 +43,12 @@ export async function findActiveToken(
   if (row.expires_at && new Date(row.expires_at) <= new Date()) return null;
   const { data: owner, error } = await supabaseAdmin
     .from("users")
-    .select("id,role")
+    .select("id,role,supabase_auth_user_id")
     .eq("id", row.user_id)
     .maybeSingle();
-  if (error || !isOwnerUser(owner)) return null;
+  if (error || !owner || !isOwnerUser(owner) || owner.id !== row.user_id)
+    return null;
+  if (audience === "mcp" && !(await isMcpOwner(owner))) return null;
   return row;
 }
 

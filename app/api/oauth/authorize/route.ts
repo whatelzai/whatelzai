@@ -1,5 +1,5 @@
 import { mcpOrigin } from "@/lib/mcp-host";
-import { isOwnerUser } from "@/lib/admin-policy";
+import { isMcpOwner } from "@/lib/auth/mcp-owner";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { auth } from "@/lib/auth/server";
@@ -255,7 +255,8 @@ async function requireAdmin(): Promise<
   const { userId } = await auth();
   if (!userId) return { ok: false, reason: "unauthenticated" };
   const user = await ensureUserRow();
-  if (!user || !isOwnerUser(user)) return { ok: false, reason: "not-admin" };
+  if (!user || !(await isMcpOwner(user)))
+    return { ok: false, reason: "not-admin" };
   return { ok: true, user };
 }
 
