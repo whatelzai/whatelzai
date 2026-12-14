@@ -34,6 +34,21 @@ administrative team visibility and calendar preview capabilities require owner
 identity. A manager's explicitly assigned team visibility continues to work.
 No roles, memberships, team data or database schema are changed by this release.
 
+### Connecting an AI app
+
+At `https://admin.whatelz.ai/mcp`, each new OAuth connection asks the verified
+owner to review the app, account, return host and permissions, then choose
+**Authorize** or **Cancel**. Larger requests have an expandable list. The
+summary still discloses subscriber and quiz data, publishing and deletion.
+
+The server signs the displayed grant for that owner and client for ten minutes.
+It accepts only named, non-elevated permissions. If the app omits scopes,
+WhatELZ uses its existing defaults. When the app requests a wildcard alone,
+WhatELZ limits it to matching defaults. Explicit supported permissions take
+precedence over wildcards. An unsupported or elevated-only request cannot issue
+a token. Existing tokens keep their permissions. Use the Tokens page for
+separately managed credentials or to revoke access.
+
 ## Product connections
 
 Remote products provide explicitly authenticated metrics through their own

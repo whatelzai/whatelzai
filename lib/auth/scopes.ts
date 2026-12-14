@@ -48,9 +48,8 @@ export const SAFE_DEFAULT_SCOPES: readonly string[] = [
   "quiz:read",
 ];
 
-// Elevated scopes require explicit human tick on the consent screen. Owner,
-// destructive ops, list-management, token issuance — all things a routine
-// should never inherit without deliberate approval.
+// Elevated permissions are excluded from one-click OAuth consent. Admin
+// tokens still use the full catalog and flag these permissions separately.
 export const ELEVATED_SCOPES: readonly string[] = [
   OWNER_SCOPE,
   "social:publish",

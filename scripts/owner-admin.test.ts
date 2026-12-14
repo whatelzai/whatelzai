@@ -404,6 +404,157 @@ test("active MCP credentials require current owner binding, stored privilege and
   }
 });
 
+test("one-click OAuth consent binds the signed-in owner to the permissions shown", async (t) => {
+  const client = await import("../lib/auth/oauth-client");
+  const scopes = await import("../lib/auth/scopes");
+  const secret = "consent-fixture";
+  const host = "admin.whatelz.ai";
+  const origin = "https://" + host;
+  const url = origin + "/oauth/authorize";
+  const redirect_uri = "https://example.test/callback";
+  const client_id = client.registerClient(secret, "Notes & Co", [redirect_uri]);
+  const code_verifier = "v".repeat(43);
+  const code_challenge = (await import("node:crypto"))
+    .createHash("sha256")
+    .update(code_verifier)
+    .digest("base64url");
+  const db = database({
+    system_config: { data: { value: secret } },
+    users: { data: appOwner },
+    auth_tokens: { data: { id: "issued-token" } },
+  });
+  let owner = true;
+  let userId = OWNER;
+  const shared = {
+    "next/server": await import("next/server"),
+    "@/lib/supabase-server": { supabaseAdmin: db.client },
+    "@/lib/auth/mcp-owner": { isMcpOwner: async () => owner },
+    "@/lib/auth/scopes": scopes,
+  };
+  const route = load("app/api/oauth/authorize/route.ts", {
+    ...shared,
+    "@/lib/auth/oauth-client": client,
+    "@/lib/auth/oauth-consent": await import("../lib/auth/oauth-consent"),
+    "@/lib/cimd": await import("../lib/cimd"),
+    "@/lib/auth/server": { auth: async () => ({ userId }) },
+    "@/lib/users": {
+      ensureUserRow: async () => ({
+        ...appOwner,
+        id: userId,
+        email: "owner@example.test",
+      }),
+    },
+  });
+  const token = load("app/api/oauth/token/route.ts", {
+    ...shared,
+    "@/lib/auth/tokens": {
+      generateToken: () => "test",
+      hashToken: () => "hash",
+    },
+    "@/lib/auth/audit": { recordAudit: async () => {} },
+    "@/lib/rate-limit": { getClientIp: () => "127.0.0.1" },
+  });
+  const get = (scope?: string) => {
+    const query = new URLSearchParams({
+      client_id,
+      redirect_uri,
+      code_challenge,
+      code_challenge_method: "S256",
+      response_type: "code",
+      state: "test&state",
+    });
+    if (scope !== undefined) query.set("scope", scope);
+    return route.GET(
+      new Request(url + "?" + query, { headers: { host } }),
+    ) as Promise<Response>;
+  };
+  const post = (form: Record<string, string>, from = origin) =>
+    route.POST(
+      new Request(url, {
+        method: "POST",
+        headers: { host, origin: from },
+        body: new URLSearchParams(form),
+      }),
+    ) as Promise<Response>;
+  const readConsent = (html: string) => {
+    const value = html.match(/name="consent"\s+value="([^"]+)"/)?.[1];
+    assert.ok(value);
+    return value;
+  };
+  for (const [requested, expected] of [
+    [undefined, scopes.SAFE_DEFAULT_SCOPES],
+    ["*", scopes.SAFE_DEFAULT_SCOPES],
+    ["* docs:read newsletter:send docs:read", ["docs:read"]],
+    ["docs:read docs:write tokens:manage", ["docs:read", "docs:write"]],
+  ] as const) {
+    const page = await get(requested);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, /Notes &amp; Co/);
+    assert.match(html, /owner@example\.test/);
+    assert.equal(html.match(/<button\b/g)?.length, 1);
+    assert.match(html, />\s*Authorize\s*<\/button>/);
+    assert.match(html, /<a\b[^>]*>\s*Cancel\s*<\/a>/);
+    assert.doesNotMatch(
+      html,
+      /type="checkbox"|<script\b|docs:read|tokens:manage/,
+    );
+    const result = await post({ consent: readConsent(html) });
+    assert.equal(result.status, 303);
+    const callback = new URL(result.headers.get("location")!);
+    assert.equal(callback.origin + callback.pathname, redirect_uri);
+    assert.equal(callback.searchParams.get("state"), "test&state");
+    const code = callback.searchParams.get("code");
+    assert.ok(code);
+    const issued = (await token.POST(
+      new Request(origin + "/oauth/token", {
+        method: "POST",
+        headers: { host },
+        body: new URLSearchParams({
+          code,
+          code_verifier,
+          client_id,
+          redirect_uri,
+        }),
+      }),
+    )) as Response;
+    assert.equal(issued.status, 200);
+    assert.deepEqual(
+      (await issued.json()).scope.split(" ").sort(),
+      [...expected].sort(),
+    );
+  }
+  for (const invalid of ["unrecognized", "newsletter:send tokens:manage"]) {
+    const page = await get(invalid);
+    assert.doesNotMatch(await page.text(), /name="consent"|<button\b/);
+  }
+  const html = await (await get("docs:read")).text();
+  assert.match(html, /View documents/);
+  assert.doesNotMatch(html, /Edit documents|Delete documents/);
+  const consent = readConsent(html);
+  const changed = (consent[0] === "a" ? "b" : "a") + consent.slice(1);
+  for (const denied of [
+    await post({}),
+    await post({ consent: changed }),
+    await post({ consent, scope: "newsletter:send" }),
+    await post({ consent, scope_owner: "*" }),
+    await post({ consent }, "https://example.test"),
+  ]) {
+    assert.equal(denied.status, 400);
+    assert.equal(denied.headers.has("location"), false);
+  }
+  userId = OTHER;
+  assert.equal((await post({ consent })).status, 400);
+  userId = OWNER;
+  const later = Date.now() + 11 * 60_000;
+  const clock = t.mock.method(Date, "now", () => later);
+  assert.equal((await post({ consent })).status, 400);
+  clock.mock.restore();
+  owner = false;
+  assert.doesNotMatch(await (await get()).text(), /name="consent"/);
+  assert.equal((await post({ consent })).headers.has("location"), false);
+});
+
 test("OAuth code redemption rechecks the current owner before issuing credentials", async () => {
   const crypto = nodeRequire("node:crypto") as typeof import("node:crypto");
   const secret = "test-only-signing-secret";

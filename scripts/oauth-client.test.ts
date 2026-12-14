@@ -7,6 +7,18 @@ import {
   escapeHtml,
 } from "../lib/auth/oauth-client";
 import { mcpPath } from "../lib/mcp-host";
+import {
+  ALL_SCOPES,
+  ELEVATED_SCOPES,
+  SAFE_DEFAULT_SCOPES,
+} from "../lib/auth/scopes";
+import {
+  consentScopes,
+  describeGrant,
+  resolveGrant,
+  summarizeGrant,
+} from "../lib/auth/oauth-consent";
+
 test("clean authorization paths use MCP host policy", () => {
   for (const path of [
     "/oauth/authorize",
@@ -40,4 +52,50 @@ test("consent keeps the browser origin and checks it before issuing codes", asyn
   const route = readFileSync("app/api/oauth/authorize/route.ts", "utf8");
   assert.ok(route.includes('"Referrer-Policy": "strict-origin"'));
   assert.ok(route.includes('req.headers.get("origin") !== mcpOrigin(req)'));
+});
+
+test("one-click permissions only include supported, named actions", () => {
+  assert.deepEqual(resolveGrant("  "), SAFE_DEFAULT_SCOPES);
+  assert.deepEqual(resolveGrant("docs:*"), ["docs:read"]);
+  assert.deepEqual(resolveGrant("tokens:* unknown"), []);
+  assert.deepEqual(
+    resolveGrant("dashboard:read docs:read * docs:read").sort(),
+    ["dashboard:read", "docs:read"],
+  );
+  for (const scope of ALL_SCOPES) {
+    if (ELEVATED_SCOPES.includes(scope)) {
+      assert.deepEqual(resolveGrant(scope), []);
+    } else {
+      assert.deepEqual(resolveGrant(scope), [scope]);
+      assert.ok(describeGrant([scope]).length);
+    }
+  }
+  assert.deepEqual(resolveGrant(["*", ...ALL_SCOPES].join(" ")), consentScopes);
+});
+
+test("consent explains the effects of bundled write access", () => {
+  assert.deepEqual(describeGrant(["events:read"]), ["View events."]);
+  const lines = describeGrant([
+    "docs:write",
+    "dashboard:write",
+    "quiz:manage",
+    "blog:publish",
+  ]);
+  assert.ok(
+    lines.includes("Delete documents, dashboard cards, and quiz items."),
+  );
+  assert.ok(lines.includes("Publish blog posts."));
+});
+
+test("broader requests still show consequential permissions up front", () => {
+  assert.deepEqual(summarizeGrant(consentScopes), [
+    "View and edit WhatELZ content.",
+    "View subscriber details and quiz responses.",
+    "Publish blog posts.",
+    "Delete documents, dashboard cards, and quiz items.",
+  ]);
+  assert.deepEqual(
+    summarizeGrant(consentScopes.filter((s) => s.endsWith(":read"))),
+    ["View WhatELZ content.", "View subscriber details."],
+  );
 });
