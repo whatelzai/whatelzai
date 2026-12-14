@@ -13,7 +13,13 @@ import { isOwnerUser, isAdminRequest } from "@/lib/admin-policy";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { domainRoute } from "@/lib/domain-routing";
 
+import { mcpOrigin, mcpPath } from "@/lib/mcp-host";
 export default async function proxy(req: NextRequest) {
+  // MCP clients authenticate with bearer tokens, not an admin browser session.
+  if (mcpPath(req.nextUrl.pathname)) {
+    if (!mcpOrigin(req)) return new NextResponse(null, { status: 404 });
+    return NextResponse.next();
+  }
   const route = domainRoute(
     req.headers.get("host") ?? req.nextUrl.host,
     req.nextUrl.pathname,

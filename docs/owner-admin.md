@@ -23,9 +23,9 @@ The proxy gates admin reads/writes (including RSC/navigation requests and direct
 and session API wrappers check independently. OAuth consent/code redemption and
 MCP bearer-token lookups also check the current owner and stored role. Existing
 owner-issued scoped agent tokens remain valid, subject to their original scopes,
-expiry and revocation. The legacy `/api/mcp/function` endpoint now accepts only
+expiry and revocation. The legacy admin-only `/api/mcp/function` endpoint now accepts only
 owner-bound full-scope revocable tokens; it rejects the old unbound shared secret
-and narrow tokens (which must use `/api/mcp/whatelz` for per-tool scope checks).
+and narrow tokens (which must use `https://admin.whatelz.ai/mcp` for per-tool scope checks).
 Tokens bound to another account cannot become admin
 credentials merely because that account carries a privileged role.
 

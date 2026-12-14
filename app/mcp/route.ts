@@ -1,3 +1,4 @@
+import { mcpOrigin } from "@/lib/mcp-host";
 import { preparePost, publishPost } from "@/lib/social/publish";
 import { NextRequest, NextResponse } from "next/server";
 import { findActiveToken, touchTokenUsage } from "@/lib/auth/tokens";
@@ -1296,8 +1297,8 @@ const WRITE_VERBS = new Set([
 ]);
 
 function unauthorized(req: NextRequest, message: string) {
-  const url = new URL(req.url);
-  const resourceMetadata = `${url.protocol}//${url.host}/api/mcp/whatelz/.well-known/oauth-protected-resource`;
+
+  const resourceMetadata = `${mcpOrigin(req)}/.well-known/oauth-protected-resource/mcp`;
   return NextResponse.json(
     { jsonrpc: "2.0", error: { code: -32001, message } },
     {
@@ -1310,6 +1311,7 @@ function unauthorized(req: NextRequest, message: string) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const authHeader = req.headers.get("authorization") ?? "";
   const bearer = /^Bearer\s+(\S+)$/.exec(authHeader);
   if (!bearer) return unauthorized(req, "missing_bearer_token");
@@ -1435,7 +1437,8 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(req: Request) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   return new NextResponse(null, {
     status: 204,
     headers: {

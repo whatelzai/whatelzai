@@ -16,7 +16,7 @@ export async function callVerb(
         : `not logged in as profile "${profile}" — run: whatelz login --profile ${profile}`,
     );
 
-  const res = await fetch(`${token.origin}/api/mcp/whatelz`, {
+  const res = await fetch(`${token.origin === "https://whatelz.ai" ? "https://admin.whatelz.ai" : token.origin}/mcp`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token.access_token}`,
@@ -62,7 +62,7 @@ export async function rpcCall(
   const token = await loadToken(profile);
   if (!token) throw new Error("not logged in");
 
-  const res = await fetch(`${token.origin}/api/mcp/whatelz`, {
+  const res = await fetch(`${token.origin === "https://whatelz.ai" ? "https://admin.whatelz.ai" : token.origin}/mcp`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token.access_token}`,

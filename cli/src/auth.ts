@@ -7,7 +7,7 @@ import { URL } from "node:url";
 import open from "open";
 
 // Override for local dev / preview branches (e.g. WHATELZ_ORIGIN=http://localhost:3100).
-export const ORIGIN = process.env.WHATELZ_ORIGIN ?? "https://whatelz.ai";
+export const ORIGIN = process.env.WHATELZ_ORIGIN ?? "https://admin.whatelz.ai";
 
 const CONFIG_DIR = join(homedir(), ".config", "whatelz");
 const CREDENTIALS_DIR = join(CONFIG_DIR, "credentials");

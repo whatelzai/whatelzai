@@ -1,3 +1,4 @@
+import { mcpOrigin } from "@/lib/mcp-host";
 import { isOwnerUser } from "@/lib/admin-policy";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
@@ -48,6 +49,7 @@ function decodeScopes(payload: string): string[] | null {
 }
 
 export async function POST(req: NextRequest) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const secret = await getOauthCodeSecret();
   if (!secret)
     return NextResponse.json({ error: "server_error" }, { status: 500 });
@@ -158,7 +160,8 @@ export async function POST(req: NextRequest) {
   );
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(req: Request) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   return new NextResponse(null, {
     status: 204,
     headers: {
