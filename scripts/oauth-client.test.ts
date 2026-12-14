@@ -34,3 +34,10 @@ test("client names and return addresses are bound together", () => {
   ])
     assert.equal(validCallback(bad), false);
 });
+
+test("consent keeps the browser origin and checks it before issuing codes", async () => {
+  const { readFileSync } = await import("node:fs");
+  const route = readFileSync("app/api/oauth/authorize/route.ts", "utf8");
+  assert.ok(route.includes('"Referrer-Policy": "strict-origin"'));
+  assert.ok(route.includes('req.headers.get("origin") !== mcpOrigin(req)'));
+});
