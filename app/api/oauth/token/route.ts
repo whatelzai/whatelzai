@@ -66,6 +66,19 @@ export async function POST(req: NextRequest) {
   if (sign(secret, payload) !== sig)
     return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
 
+  const binding = payload.split(".")[5];
+  if (
+    binding &&
+    binding !==
+      sign(
+        secret,
+        JSON.stringify([
+          String(form.get("client_id") ?? ""),
+          String(form.get("redirect_uri") ?? ""),
+        ]),
+      )
+  )
+    return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
   const [challenge, method, issuedAt, userId] = payload.split(".");
   if (Number(issuedAt) < Math.floor(Date.now() / 1000) - 600)
     return NextResponse.json(
