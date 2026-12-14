@@ -12,6 +12,14 @@ import {
   isElevatedScope,
 } from "@/lib/auth/scopes";
 
+import { isDocumentId, resolveDocument, callbackMatches } from "@/lib/cimd";
+async function resolveName(secret: string, id: string, uri: string) {
+  if (!isDocumentId(id)) return clientName(secret, id, uri);
+  const doc = await resolveDocument(id);
+  return doc && callbackMatches(doc.redirect_uris, uri)
+    ? doc.client_name
+    : null;
+}
 import { clientName, escapeHtml } from "@/lib/auth/oauth-client";
 function sign(secret: string, payload: string): string {
   return crypto
@@ -184,7 +192,7 @@ function checkboxConsentPage(
     `
     <h1>Connect ${escapeHtml(name)} to Whatelz</h1>
     <p>
-      App name supplied by client. Return address <bdi>${escapeHtml(p.redirect_uri)}</bdi>
+      ${isDocumentId(p.client_id) ? "Client metadata from " + escapeHtml(new URL(p.client_id).hostname) + "." : "App name supplied by client."} Return address <bdi>${escapeHtml(p.redirect_uri)}</bdi>
     </p>
     <p style="color:#71717a;font-size:0.8125rem;">Safe defaults are pre-ticked. Elevated scopes (owner, send, delete, subscriber management) require your explicit approval — untick anything you don't want granted.</p>
     ${error ? `<div class="error">Something went wrong signing the connection. Try again.</div>` : ""}
@@ -258,7 +266,7 @@ export async function GET(req: NextRequest) {
   const secret = await getOauthCodeSecret();
   if (!secret) return missingConfigPage();
 
-  const name = clientName(secret, params.client_id, params.redirect_uri);
+  const name = await resolveName(secret, params.client_id, params.redirect_uri);
   if (
     !name ||
     params.code_challenge_method !== "S256" ||
@@ -304,7 +312,7 @@ export async function POST(req: NextRequest) {
   // Scope selection precedence:
   if (
     req.headers.get("origin") !== mcpOrigin(req) ||
-    !clientName(secret, client_id, redirect_uri) ||
+    !(await resolveName(secret, client_id, redirect_uri)) ||
     code_challenge_method !== "S256" ||
     !/^[\w-]{43}$/.test(code_challenge)
   )
