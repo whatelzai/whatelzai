@@ -27,7 +27,11 @@ function timestamp(value: string | null, fallback = "Not recorded") {
 }
 
 const labels = {
-  consent: "Name shown at consent",
+  consent: "App name at consent (self-reported)",
+  owner: "Label you selected at sign-in",
+  metadata: "Hosted app metadata",
+  callback: "Return host hint (unverified)",
+  stored: "Saved sign-in label (unverified)",
   client: "Reported by client",
   agent: "Client hint at sign-in",
   manual: "API token",
@@ -242,6 +246,26 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
                   <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 [overflow-wrap:anywhere]">
                     <dt className="text-zinc-600">Source</dt>
                     <dd>{labels[s.source]}</dd>
+                    {s.consentName && s.consentName !== s.title && (
+                      <>
+                        <dt className="text-zinc-600">App at consent</dt>
+                        <dd>
+                          <bdi>{s.consentName}</bdi>
+                        </dd>
+                      </>
+                    )}
+                    {s.registration && (
+                      <>
+                        <dt className="text-zinc-600">Registration</dt>
+                        <dd>
+                          {s.registration === "CIMD"
+                            ? "Hosted metadata (CIMD)"
+                            : s.registration === "DCR"
+                              ? "Dynamic registration (DCR)"
+                              : "Local app"}
+                        </dd>
+                      </>
+                    )}
                     {s.oauth && (
                       <>
                         <dt className="text-zinc-600">Return host</dt>

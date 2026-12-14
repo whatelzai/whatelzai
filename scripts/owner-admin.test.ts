@@ -573,7 +573,13 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
       html,
       /type="checkbox"|<script\b|docs:read|tokens:manage/,
     );
-    const result = await post({ consent: readConsent(html) });
+    assert.match(html, /Detect automatically/);
+    const manual = requested === "*";
+    const result = await post(
+      manual
+        ? { consent: readConsent(html), provider: "Grok Bot" }
+        : { consent: readConsent(html) },
+    );
     assert.equal(result.status, 303);
     const callback = new URL(result.headers.get("location")!);
     assert.equal(callback.origin, "https://example.test");
@@ -593,6 +599,7 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
             client_id,
             redirect_uri,
             client_name: "Untrusted replacement",
+            provider: "Untrusted replacement",
           }),
         }),
       ) as Promise<Response>;
@@ -605,6 +612,17 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     const audit = audits.at(-1)!;
     assert.equal(audit.action, "tokens:issue:oauth");
     assert.equal(audit.payload.app, "Notes & Co");
+    assert.equal(audit.payload.registration, "DCR");
+    assert.equal(audit.payload.provider, manual ? "Grok Bot" : "Notes & Co");
+    assert.equal(audit.payload.providerSource, manual ? "owner" : "consent");
+    const issuedRow = db.calls
+      .filter((c) => c.key === "insert" && c.table === "auth_tokens")
+      .at(-1)?.value as { name: string };
+    assert.ok(issuedRow.name.endsWith(" · " + audit.payload.provider));
+    assert.doesNotMatch(
+      issuedRow.name,
+      /private-callback|private-value|Untrusted replacement/,
+    );
     assert.equal(audit.payload.callbackHost, "example.test");
     assert.equal(audit.payload.metadataHost, null);
     assert.doesNotMatch(
@@ -634,6 +652,7 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     await post({ consent: changed }),
     await post({ consent, scope: "newsletter:send" }),
     await post({ consent, scope_owner: "*" }),
+    await post({ consent, provider: "arbitrary name" }),
     await post({ consent }, "https://example.test"),
   ]) {
     assert.equal(denied.status, 400);

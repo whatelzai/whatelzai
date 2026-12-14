@@ -14,6 +14,7 @@ import {
   type Consent,
 } from "@/lib/auth/oauth-consent";
 import { clientName, escapeHtml } from "@/lib/auth/oauth-client";
+import { providerLabels } from "@/lib/auth/ai-access";
 import { isDocumentId, resolveDocument, callbackMatches } from "@/lib/cimd";
 
 async function resolveName(secret: string, id: string, uri: string) {
@@ -49,6 +50,7 @@ function page(body: string, status = 200): NextResponse {
     h2 { font-size: 1rem; margin-bottom: .5rem; }
     p, details { color: #55555e; margin-top: .5rem; font-size: .875rem; }
     details { margin-top: 1rem; }
+    select { font: inherit; color: #18181b; margin-top: .5rem; padding: .625rem; background: white; width: 100%; border: 1px solid #d4d4d8; border-radius: .55rem; }
     details ul { margin: .75rem 0; }
     summary { cursor: pointer; }
     bdi { color: #18181b; font-weight: 600; }
@@ -133,6 +135,14 @@ function consentPage(request: Consent, email: string, proof: string) {
     </section>
     <form method="POST" action="/oauth/authorize">
       <input type="hidden" name="consent" value="${proof}" />
+      <details>
+        <summary>Label this connection (optional)</summary>
+        <p>If the app uses a different name, choose how it appears in AI access. This only changes the label.</p>
+        <select name="provider" aria-label="AI provider" autocomplete="off">
+          <option value="">Detect automatically</option>
+          ${providerLabels.map((label) => `<option>${escapeHtml(label)}</option>`).join("")}
+        </select>
+      </details>
       <button type="submit">Authorize</button>
       <a class="cancel" href="/">Cancel</a>
     </form>
@@ -219,10 +229,17 @@ export async function POST(req: NextRequest) {
   if (req.headers.get("origin") !== mcpOrigin(req)) return invalid();
   const form = await req.formData().catch(() => null);
   const proof = form?.get("consent");
+  const provider = form?.get("provider") ?? "";
   if (
     !form ||
     typeof proof !== "string" ||
-    Array.from(form.keys()).length !== 1
+    form.getAll("consent").length !== 1 ||
+    form.getAll("provider").length > 1 ||
+    typeof provider !== "string" ||
+    (provider !== "" && !providerLabels.includes(provider)) ||
+    Array.from(form.keys()).some(
+      (key) => key !== "consent" && key !== "provider",
+    )
   )
     return invalid();
 
@@ -247,7 +264,10 @@ export async function POST(req: NextRequest) {
   // trust replacement app metadata supplied during token exchange.
   const scopeSegment = "." + Buffer.from(scopesForCode).toString("base64url");
   const app = Buffer.from(request.name).toString("base64url");
-  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}.${sign(secret, JSON.stringify([client_id, redirect_uri]))}.${app}`;
+  const label = provider
+    ? "." + Buffer.from(provider).toString("base64url")
+    : "";
+  const payload = `${code_challenge}.${code_challenge_method}.${now}.${gate.user.id}${scopeSegment}.${sign(secret, JSON.stringify([client_id, redirect_uri]))}.${app}${label}`;
   const code = `${Buffer.from(payload).toString("base64url")}.${sign(secret, payload)}`;
 
   const redirect = new URL(redirect_uri);

@@ -73,33 +73,108 @@ function host(value: unknown) {
     : null;
 }
 
+// Optional owner labels are display-only. OAuth permissions, callback checks
+// and identity binding never depend on provider attribution.
+export const providerLabels = [
+  "ChatGPT",
+  "Codex",
+  "Claude",
+  "Claude Code",
+  "Muse",
+  "Grok Bot",
+  "Gemini",
+  "Cursor",
+];
+
+const providerHosts = new Map([
+  ["chatgpt.com", "ChatGPT"],
+  ["claude.ai", "Claude"],
+  ["claude.com", "Claude"],
+  ["api.anthropic.com", "Anthropic"],
+  ["agent.meta.ai", "Muse"],
+  ["platform.muse.ai", "Muse"],
+  ["bot.grok.com", "Grok Bot"],
+  ["grok.com", "Grok"],
+  ["cursor.com", "Cursor"],
+  ["www.cursor.com", "Cursor"],
+  ["oauth-redirect.googleusercontent.com", "Google"],
+  ["oauth-redirect-sandbox.googleusercontent.com", "Google"],
+]);
+
+export function providerAtSignIn(input: {
+  app?: unknown;
+  ownerLabel?: unknown;
+  metadataHost?: unknown;
+  callbackHost?: unknown;
+}) {
+  const name = displayName(input.app);
+  const named =
+    name &&
+    !/^(?:(?:oauth|mcp|local|unknown|unnamed)(?: (?:app|application|client|server))?)$/i.test(
+      name,
+    )
+      ? name
+      : null;
+  if (
+    typeof input.ownerLabel === "string" &&
+    providerLabels.includes(input.ownerLabel)
+  )
+    return { title: input.ownerLabel, source: "owner" } as const;
+  // A hosted document is resolved before consent. A registered return host
+  // is only a hint, especially for shared clients and loopback callbacks.
+  const metadata = providerHosts.get(host(input.metadataHost) ?? "");
+  if (metadata) {
+    const product = clientHint(named);
+    const specific =
+      (metadata === "ChatGPT" && product === "Codex") ||
+      (metadata === "Claude" && product === "Claude Code") ||
+      (metadata === "Grok" && product === "Grok Bot");
+    return {
+      title: specific ? product : metadata,
+      source: "metadata",
+    } as const;
+  }
+  if (named) return { title: named, source: "consent" } as const;
+  const callback = providerHosts.get(host(input.callbackHost) ?? "");
+  return callback ? ({ title: callback, source: "callback" } as const) : null;
+}
+
 export function describeSession(row: SessionRecord, now: number) {
   const issue = row.issue[0];
   const details = issue?.payload as {
     app?: unknown;
+    ownerLabel?: unknown;
+    registration?: unknown;
     callbackHost?: unknown;
     metadataHost?: unknown;
   } | null;
   const reported = clientHint(
     (row.clients[0]?.payload as { app?: unknown } | null)?.app,
   );
-  const original = displayName(details?.app);
+  const original = providerAtSignIn(details ?? {});
+  const stored = displayName(
+    /^oauth-(?:scoped-)?\d{4}-\d{2}-\d{2}-[a-f0-9]{6} · (.+)$/.exec(
+      row.name,
+    )?.[1],
+  );
   const oauth = !!issue || /^oauth-(scoped-)?\d{4}-\d{2}-\d{2}-/.test(row.name);
   const hint = clientHint(issue?.user_agent);
   const source = original
-    ? "consent"
+    ? original.source
     : !oauth
       ? "manual"
-      : hint
-        ? "agent"
-        : reported
-          ? "client"
-          : "unknown";
+      : stored
+        ? "stored"
+        : hint
+          ? "agent"
+          : reported
+            ? "client"
+            : "unknown";
   const title =
-    original ||
+    original?.title ||
     (!oauth
       ? displayName(row.name) || "API token"
-      : hint || reported || "Unknown app");
+      : stored || hint || reported || "Unknown app");
   const status = row.revoked_at
     ? "Revoked"
     : row.expires_at && Date.parse(row.expires_at) <= now
@@ -127,6 +202,13 @@ export function describeSession(row: SessionRecord, now: number) {
     idle,
     callback: host(details?.callbackHost),
     metadata: host(details?.metadataHost),
+    consentName: displayName(details?.app),
+    registration:
+      details?.registration === "CIMD" ||
+      details?.registration === "DCR" ||
+      details?.registration === "Local"
+        ? details.registration
+        : null,
     reported,
     writeHint: clientHint(row.writes[0]?.user_agent),
     scopes: row.scopes,

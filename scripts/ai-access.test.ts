@@ -84,6 +84,66 @@ test("only recognisable hints are offered for old sessions", () => {
   );
 });
 
+test("a stored sign-in label survives missing audits and cannot turn a generic name into a known app", () => {
+  const view = describeSession(
+    { ...base, name: base.name + " · Grok Bot" },
+    now,
+  );
+  assert.equal(view.title, "Grok Bot");
+  assert.equal(view.source, "stored");
+  assert.equal(view.oauth, true);
+  const generic = {
+    ...base,
+    issue: [
+      {
+        user_agent: null,
+        payload: { app: "MCP client", callbackHost: "claude.ai.example.test" },
+      },
+    ],
+  };
+  assert.equal(describeSession(generic, now).source, "unknown");
+  assert.equal(
+    describeSession(
+      { ...generic, clients: [{ payload: { app: "Claude" } }] },
+      now,
+    ).title,
+    "Claude",
+  );
+});
+
+test("hosted metadata, return hints and owner labels have distinct sources", () => {
+  const view = (payload: unknown) =>
+    describeSession({ ...base, issue: [{ user_agent: null, payload }] }, now);
+  const codex = view({
+    metadataHost: "chatgpt.com",
+    app: "Codex",
+    registration: "CIMD",
+  });
+  assert.equal(codex.title, "Codex");
+  assert.equal(codex.source, "metadata");
+  assert.equal(codex.registration, "CIMD");
+  const muse = view({ callbackHost: "agent.meta.ai", app: "MCP client" });
+  assert.equal(muse.title, "Muse");
+  assert.equal(muse.source, "callback");
+  const cursor = {
+    app: "Cursor",
+    callbackHost: "www.cursor.com",
+    registration: "DCR",
+  };
+  assert.equal(view(cursor).title, "Cursor");
+  const labelled = view({ ...cursor, ownerLabel: "Grok Bot" });
+  assert.equal(labelled.title, "Grok Bot");
+  assert.equal(labelled.source, "owner");
+  assert.equal(labelled.consentName, "Cursor");
+  assert.equal(labelled.callback, "www.cursor.com");
+  assert.equal(view({ app: "Google" }).title, "Google");
+  assert.equal(
+    view({ app: "Muse", metadataHost: "claude.ai" }).title,
+    "Claude",
+  );
+  assert.equal(view({ app: "Local application" }).source, "unknown");
+});
+
 test("revocation takes precedence, expiry is inclusive and elevated scopes remain visible", () => {
   const old = {
     ...base,
