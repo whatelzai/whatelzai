@@ -1,3 +1,4 @@
+import { mcpOrigin } from "@/lib/mcp-host";
 import { findActiveToken } from "@/lib/auth/tokens";
 import { OWNER_SCOPE } from "@/lib/auth/scopes";
 import { NextRequest, NextResponse } from "next/server";
@@ -1421,11 +1422,11 @@ async function checkAuth(req: NextRequest) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
   // This legacy tool catalogue has no per-tool scope enforcement. Only the
   // configured owner's full-scope, revocable tokens may use it. Narrow tokens
-  // use /api/mcp/whatelz, which checks individual tool scopes.
+  // use /mcp, which checks individual tool scopes.
   const credential = token ? await findActiveToken(token) : null;
   if (!credential || !credential.scopes.includes(OWNER_SCOPE)) {
-    const url = new URL(req.url);
-    const resourceMetadata = `${url.protocol}//${url.host}/api/mcp/function/.well-known/oauth-protected-resource`;
+
+    const resourceMetadata = `${mcpOrigin(req)}/api/mcp/function/.well-known/oauth-protected-resource`;
     return NextResponse.json(
       { jsonrpc: "2.0", error: { code: -32001, message: "Unauthorized" } },
       {
@@ -1440,6 +1441,7 @@ async function checkAuth(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const authFail = await checkAuth(req);
   if (authFail) return authFail;
 
@@ -1518,7 +1520,8 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(req: Request) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   return new NextResponse(null, {
     status: 204,
     headers: {

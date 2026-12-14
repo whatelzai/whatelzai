@@ -1,3 +1,4 @@
+import { mcpOrigin } from "@/lib/mcp-host";
 import { isOwnerUser } from "@/lib/admin-policy";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
@@ -267,6 +268,7 @@ function initialCheckedScopes(scopeRaw: string): Set<string> {
 }
 
 export async function GET(req: NextRequest) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const u = new URL(req.url);
   const params: AuthorizeParams = {
     redirect_uri: u.searchParams.get("redirect_uri") ?? "",
@@ -305,6 +307,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const gate = await requireAdmin();
   if (!gate.ok) {
     if (gate.reason === "unauthenticated") return signInPage(req.url);

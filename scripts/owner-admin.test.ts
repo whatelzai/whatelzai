@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import { isOwnerUser, isAdminRequest } from "../lib/admin-policy";
+import * as mcpHost from "../lib/mcp-host";
 import { domainRoute } from "../lib/domain-routing";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
@@ -34,7 +35,11 @@ function load(
       module: testModule,
       exports: testModule.exports,
       require: (name: string) =>
-        name in mocks ? mocks[name] : nodeRequire(name),
+        name === "@/lib/mcp-host"
+          ? mcpHost
+          : name in mocks
+            ? mocks[name]
+            : nodeRequire(name),
       Buffer,
       process: { env: { WHATELZ_OWNER_USER_ID: owner } },
       URL,
@@ -177,6 +182,7 @@ async function proxyResult({
       "@/lib/admin-policy": ownerPolicy(owner),
       "@/lib/supabase-server": { supabaseAdmin: db.client },
       "@/lib/domain-routing": { domainRoute },
+      "@/lib/weos-role-server": { storedWeosRole: async () => "torch" },
       "@/lib/team-assignment": {
         hasTeamAssignment: async () => {
           if (assignmentError) throw Error("Assignment unavailable");
@@ -191,7 +197,7 @@ async function proxyResult({
     headers: new Headers({ host }),
     nextUrl: new URL(`https://${host}${path}`),
     method,
-    cookies: { getAll: () => [], set: () => {} },
+    cookies: { getAll: () => [], get: () => undefined, set: () => {} },
   };
   return {
     response: (await exports.default(request)) as Response,
@@ -428,7 +434,8 @@ test("OAuth code redemption rechecks the current owner before issuing credential
       .slice(0, 32);
     const code = `${Buffer.from(payload).toString("base64url")}.${sig}`;
     const response = (await exports.POST(
-      new Request("https://whatelz.ai/api/oauth/token", {
+      new Request("https://admin.whatelz.ai/api/oauth/token", {
+        headers: { host: "admin.whatelz.ai" },
         method: "POST",
         body: new URLSearchParams({ code, code_verifier: verifier }),
       }),
@@ -461,9 +468,10 @@ test("legacy MCP rejects unbound secrets and narrow credentials; owner full-scop
       "@/lib/auth/scopes": { OWNER_SCOPE: "*" },
     });
     const response = (await exports.POST(
-      new Request("https://whatelz.ai/api/mcp/function", {
+      new Request("https://admin.whatelz.ai/api/mcp/function", {
         method: "POST",
         headers: {
+          host: "admin.whatelz.ai",
           Authorization: `Bearer ${bearer}`,
           "Content-Type": "application/json",
         },
@@ -519,4 +527,35 @@ test("unassigned app users see a pending page and cannot execute page actions", 
     ).response.status,
     503,
   );
+});
+
+test("MCP and OAuth only accept the admin host and skip browser redirects", async () => {
+  for (const path of [
+    "/mcp",
+    "/api/mcp/whatelz",
+    "/api/mcp/function",
+    "/.well-known/mcp",
+    "/.well-known/oauth-protected-resource/mcp",
+    "/api/oauth/token",
+  ]) {
+    for (const host of [
+      "whatelz.ai",
+      "www.whatelz.ai",
+      "app.whatelz.ai",
+      "preview.vercel.app",
+      "admin.whatelz.ai.example.org",
+    ]) {
+      const { response } = await proxyResult({
+        host,
+        path,
+        method: "POST",
+        signedIn: false,
+      });
+      assert.equal(response.status, 404);
+      assert.equal(response.headers.has("location"), false);
+    }
+    const { response } = await proxyResult({ path, signedIn: false });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.has("location"), false);
+  }
 });

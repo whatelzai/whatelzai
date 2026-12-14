@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const MCP_URL = "https://whatelz.ai/api/mcp/whatelz";
+const MCP_URL = "https://admin.whatelz.ai/mcp";
 const CLAUDE_CODE_CMD = `claude mcp add whatelz --transport http ${MCP_URL}`;
 
 function CopyRow({ label, value }: { label: string; value: string }) {

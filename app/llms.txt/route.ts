@@ -76,7 +76,6 @@ ${postLines || "- (loading)"}
 
 ## Machine-readable data
 - Sitemap: ${SITE_URL}/sitemap.xml
-- MCP endpoint: ${SITE_URL}/api/mcp
 `;
 
   return new Response(body, {

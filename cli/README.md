@@ -22,7 +22,7 @@ cd cli && npm install && npm run build && npm link
 whatelz login
 ```
 
-Opens a browser to whatelz.ai, you click **Authorize**, an owner-scoped `auth_token` is issued and stashed at `~/.config/whatelz/credentials/default.json` (chmod 600). Tokens do not hard-expire — revoke manually via [/admin/tokens](https://whatelz.ai/admin/tokens) if compromised.
+Opens a browser to whatelz.ai, you click **Authorize**, an owner-scoped `auth_token` is issued and stashed at `~/.config/whatelz/credentials/default.json` (chmod 600). Tokens do not hard-expire — revoke manually via [/admin/tokens](https://admin.whatelz.ai/tokens) if compromised.
 
 ## Profiles
 
@@ -84,7 +84,7 @@ Every whatelz verb then shows up in Claude Code's tool list. The stdio subcomman
 
 ## Env
 
-- `WHATELZ_ORIGIN` — override the target host (default `https://whatelz.ai`). Set to `http://localhost:3100` for local dev.
+- `WHATELZ_ORIGIN` — override the target host (default `https://admin.whatelz.ai`). Set to `http://localhost:3100` for local dev.
 - `WHATELZ_PROFILE` — override the active credential profile (default `default`).
 
 ## Why this exists
