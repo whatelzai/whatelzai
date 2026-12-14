@@ -1,3 +1,4 @@
+import { compactTools, resolveCall } from "@/lib/mcp-compact";
 import { mcpOrigin } from "@/lib/mcp-host";
 import { preparePost, publishPost } from "@/lib/social/publish";
 import { NextRequest, NextResponse } from "next/server";
@@ -1260,6 +1261,7 @@ const TOOL_SCOPES: Record<string, string> = {
 // Verbs whose success we push to audit_log. Reads are omitted — audit is
 // meant for "who changed what" not "who read what."
 const WRITE_VERBS = new Set([
+  "social_prepare_post",
   "social_publish_post",
   "create_section",
   "append_section",
@@ -1297,7 +1299,6 @@ const WRITE_VERBS = new Set([
 ]);
 
 function unauthorized(req: NextRequest, message: string) {
-
   const resourceMetadata = `${mcpOrigin(req)}/.well-known/oauth-protected-resource/mcp`;
   return NextResponse.json(
     { jsonrpc: "2.0", error: { code: -32001, message } },
@@ -1360,7 +1361,7 @@ export async function POST(req: NextRequest) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "whatelz", version: "1.0.0" },
+          serverInfo: { name: "whatelz", version: "1.1.0" },
         },
       });
     }
@@ -1369,14 +1370,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         jsonrpc: "2.0",
         id,
-        result: { tools: TOOL_SCHEMAS },
+        result: { tools: compactTools },
       });
     }
 
     if (method === "tools/call") {
-      const { name, arguments: args } = params;
+      const resolved = resolveCall(
+        params,
+        TOOL_SCHEMAS,
+        WRITE_VERBS,
+        (action) =>
+          Object.hasOwn(TOOL_SCOPES, action) &&
+          matchesScope(TOOL_SCOPES[action], token.scopes),
+      );
+      if ("error" in resolved)
+        return NextResponse.json({
+          jsonrpc: "2.0",
+          id,
+          error: { code: -32602, message: resolved.error },
+        });
+      if ("value" in resolved)
+        return NextResponse.json({
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: JSON.stringify(resolved.value) }],
+          },
+        });
+      const { name, args } = resolved;
       const handler = TOOLS[name];
-      if (!handler) {
+      if (
+        !Object.hasOwn(TOOLS, name) ||
+        !handler ||
+        (name !== "describe_tools" && !Object.hasOwn(TOOL_SCOPES, name))
+      ) {
         return NextResponse.json({
           jsonrpc: "2.0",
           id,
@@ -1417,7 +1444,7 @@ export async function POST(req: NextRequest) {
         jsonrpc: "2.0",
         id,
         result: {
-          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+          content: [{ type: "text", text: JSON.stringify(result) }],
         },
       });
     }

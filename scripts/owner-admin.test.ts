@@ -559,3 +559,112 @@ test("MCP and OAuth only accept the admin host and skip browser redirects", asyn
     assert.equal(response.headers.has("location"), false);
   }
 });
+
+test("compact MCP uses the same scopes, handlers and audit identity as direct calls", async () => {
+  const file = "app/mcp/route.ts";
+  const imports = ts.preProcessFile(
+    readFileSync(new URL("../" + file, import.meta.url), "utf8"),
+  ).importedFiles;
+  const mocks = Object.fromEntries(imports.map((i) => [i.fileName, {}]));
+  const scopes = ["docs:read"];
+  const audit: string[] = [];
+  let writes = 0;
+  const route = load(file, {
+    ...mocks,
+    "@/lib/mcp-compact": await import("../lib/mcp-compact"),
+    "@/lib/auth/scopes": await import("../lib/auth/scopes"),
+    "next/server": { NextResponse: MockResponse },
+    "@/lib/auth/tokens": {
+      findActiveToken: async () => ({ scopes, id: "test", user_id: OWNER }),
+      touchTokenUsage: async () => {},
+    },
+    "@/lib/rate-limit": {
+      getClientIp: () => "",
+      checkTokenRateLimit: () => ({ allowed: true }),
+    },
+    "@/lib/auth/audit": {
+      recordAudit: ({ action }: { action: string }) => audit.push(action),
+    },
+    "@/lib/website-docs": {
+      VALID_SLUGS: ["TEST"],
+      listDocs: async () => ["TEST"],
+      appendSection: async () => ++writes,
+    },
+  });
+  async function request(method: string, params: unknown) {
+    const res = (await route.POST(
+      new Request("https://admin.whatelz.ai/mcp", {
+        method: "POST",
+        headers: { host: "admin.whatelz.ai", authorization: "Bearer test" },
+        body: JSON.stringify({ id: 1, jsonrpc: "2.0", method, params }),
+      }),
+    )) as Response;
+    return res.json();
+  }
+  const call = (name: string, args: unknown = {}) =>
+    request("tools/call", { name, arguments: args });
+  const content = (response: { result: { content: { text: string }[] } }) =>
+    JSON.parse(response.result.content[0].text);
+  const list = await request("tools/list", {});
+  assert.deepEqual(
+    list.result.tools.map((t: { name: string }) => t.name),
+    ["discover", "read", "write"],
+  );
+  assert.deepEqual(content(await call("discover")).write, []);
+  assert.deepEqual(
+    content(await call("read", { action: "list_docs", arguments: {} })),
+    content(await call("list_docs")),
+  );
+  const args = {
+    action: "append_section",
+    arguments: { doc_slug: "TEST", heading: "a", content: "b" },
+  };
+  assert.equal((await call("write", args)).error.code, -32001);
+  assert.equal(writes, 0);
+  scopes.push("*");
+  for (const action of [
+    "append_section",
+    "social_prepare_post",
+    "delete_doc",
+    "newsletter.send_issue",
+    "constructor",
+    "describe_tools",
+    "__proto__",
+  ]) {
+    assert.equal((await call("read", { ...args, action })).error.code, -32602);
+  }
+  assert.equal(
+    (await call("write", { action: "list_docs", arguments: {} })).error.code,
+    -32602,
+  );
+  assert.equal(
+    (await call("write", { action: "append_section" })).error.code,
+    -32602,
+  );
+  assert.equal(
+    (await call("discover", { query: "newsletter", limit: 9 })).error.code,
+    -32602,
+  );
+  assert.equal(
+    content(await call("discover", { query: "newsletter", limit: 1 })).matches
+      .length,
+    1,
+  );
+  assert.equal(
+    content(await call("discover", { action: "append_section" })).group,
+    "write",
+  );
+  assert.equal(writes, 0);
+  await call("write", args);
+  assert.equal(writes, 1);
+  assert.deepEqual(audit, ["append_section"]);
+  const groups = content(await call("discover"));
+  const full = content(await call("describe_tools")).tools;
+  assert.deepEqual(
+    [...groups.read, ...groups.write, "describe_tools"].sort(),
+    full.map((t: { name: string }) => t.name).sort(),
+  );
+  assert.ok(
+    JSON.stringify(list.result.tools).length < JSON.stringify(full).length / 10,
+  );
+});
