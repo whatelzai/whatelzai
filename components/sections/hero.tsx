@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useMediaQuery } from "@/lib/shell/use-media-query";
 
 // ── Timing (ms) ────────────────────────────────────────────────────
 const TYPE_MS = 160;
@@ -70,9 +70,11 @@ const SOCIALS = [
 ] as const;
 
 export function Hero() {
-  const reduced = useReducedMotion();
-  const [text, setText] = useState("");
-  const [visibleCards, setVisibleCards] = useState(0);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const [typedText, setText] = useState("");
+  const [cardCount, setVisibleCards] = useState(0);
+  const text = reduced ? BRAND : typedText;
+  const visibleCards = reduced ? SOCIALS.length : cardCount;
   const [caretOn, setCaretOn] = useState(true);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -85,11 +87,7 @@ export function Hero() {
 
   // Full cycle: type → fade cards in → idle → backspace (cards vanish instantly) → loop
   useEffect(() => {
-    if (reduced) {
-      setText(BRAND);
-      setVisibleCards(SOCIALS.length);
-      return;
-    }
+    if (reduced) return;
 
     const push = (fn: () => void, delay: number) => {
       const id = setTimeout(fn, delay);
@@ -128,7 +126,7 @@ export function Hero() {
       push(() => runCycle(), cycleEnd + 200);
     };
 
-    runCycle();
+    push(runCycle, 0);
 
     return () => {
       timeoutsRef.current.forEach((id) => clearTimeout(id));

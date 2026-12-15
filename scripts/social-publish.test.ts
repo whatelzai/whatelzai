@@ -9,7 +9,7 @@ test("prepared Instagram container binds owner and destination; manual drafts ma
     new URL("../lib/social/publish.ts", import.meta.url),
     "utf8",
   );
-  const module = { exports: {} as typeof import("../lib/social/publish") };
+  const testModule = { exports: {} as typeof import("../lib/social/publish") };
   const calls: string[] = [];
   const mocks: Record<string, unknown> = {
     "server-only": {},
@@ -28,8 +28,8 @@ test("prepared Instagram container binds owner and destination; manual drafts ma
       target: ts.ScriptTarget.ES2022,
     }),
     {
-      module,
-      exports: module.exports,
+      module: testModule,
+      exports: testModule.exports,
       require: (key: string) => mocks[key],
       URLSearchParams,
       AbortSignal,
@@ -39,7 +39,7 @@ test("prepared Instagram container binds owner and destination; manual drafts ma
       },
     },
   );
-  const { preparePost, publishPost } = module.exports;
+  const { preparePost, publishPost } = testModule.exports;
   await preparePost("owner", { destination: "xiaohongshu", text: "draft" });
   await assert.rejects(
     preparePost("owner", {

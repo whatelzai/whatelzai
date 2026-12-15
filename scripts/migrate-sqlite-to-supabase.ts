@@ -61,6 +61,14 @@ function tableExists(name: string): boolean {
   return row !== undefined;
 }
 
+// Type the columns converted below. Other SQLite values pass through unchanged.
+type LegacyRow = {
+  [column: string]: unknown;
+  [timestamp: `${string}_at`]: string | null;
+  [flag: `is_${string}`]: number | null;
+  was_edited?: number | null;
+};
+
 async function migrateJobSources(): Promise<void> {
   if (!tableExists("job_sources")) return;
 
@@ -69,10 +77,16 @@ async function migrateJobSources(): Promise<void> {
     .from("job_sources")
     .select("id, name");
   const existingByName = new Map<string, string>(
-    (existing ?? []).map((r: any) => [r.name, r.id]),
+    (existing ?? []).map((r: { name: string; id: string }) => [r.name, r.id]),
   );
 
-  const rows = sqlite.prepare("SELECT * FROM job_sources").all() as any[];
+  const rows = sqlite
+    .prepare("SELECT * FROM job_sources")
+    .all() as (LegacyRow & {
+    id: number;
+    name: string;
+    config: string | null;
+  })[];
   const toInsert: object[] = [];
 
   for (const r of rows) {
@@ -103,7 +117,9 @@ async function migrateJobSources(): Promise<void> {
 
 async function migrateCompanies(): Promise<void> {
   if (!tableExists("companies")) return;
-  const rows = sqlite.prepare("SELECT * FROM companies").all() as any[];
+  const rows = sqlite.prepare("SELECT * FROM companies").all() as (LegacyRow & {
+    id: number;
+  })[];
   const mapped = rows.map((r) => {
     const id = randomUUID();
     companyMap.set(r.id, id);
@@ -130,7 +146,10 @@ async function migrateCompanies(): Promise<void> {
 
 async function migrateResumes(): Promise<void> {
   if (!tableExists("resumes")) return;
-  const rows = sqlite.prepare("SELECT * FROM resumes").all() as any[];
+  const rows = sqlite.prepare("SELECT * FROM resumes").all() as (LegacyRow & {
+    id: number;
+    structured: string | null;
+  })[];
   const mapped = rows.map((r) => {
     const id = randomUUID();
     resumeMap.set(r.id, id);
@@ -150,7 +169,9 @@ async function migrateResumes(): Promise<void> {
 
 async function migrateEmailAccounts(): Promise<void> {
   if (!tableExists("email_accounts")) return;
-  const rows = sqlite.prepare("SELECT * FROM email_accounts").all() as any[];
+  const rows = sqlite
+    .prepare("SELECT * FROM email_accounts")
+    .all() as (LegacyRow & { id: number; credentials: string | null })[];
   const mapped = rows.map((r) => {
     const id = randomUUID();
     accountMap.set(r.id, id);
@@ -174,7 +195,15 @@ async function migrateEmailAccounts(): Promise<void> {
 
 async function migrateJobListings(): Promise<void> {
   if (!tableExists("job_listings")) return;
-  const rows = sqlite.prepare("SELECT * FROM job_listings").all() as any[];
+  const rows = sqlite
+    .prepare("SELECT * FROM job_listings")
+    .all() as (LegacyRow & {
+    id: number;
+    source_id: number | null;
+    company_id: number | null;
+    requirements: string | null;
+    score_breakdown: string | null;
+  })[];
   const mapped = rows.map((r) => {
     const id = randomUUID();
     listingMap.set(r.id, id);
@@ -208,7 +237,15 @@ async function migrateJobListings(): Promise<void> {
 
 async function migrateApplications(): Promise<void> {
   if (!tableExists("applications")) return;
-  const rows = sqlite.prepare("SELECT * FROM applications").all() as any[];
+  const rows = sqlite
+    .prepare("SELECT * FROM applications")
+    .all() as (LegacyRow & {
+    id: number;
+    listing_id: number | null;
+    resume_id: number | null;
+    resume_bullets: string | null;
+    custom_answers: string | null;
+  })[];
   const mapped = rows.map((r) => {
     const id = randomUUID();
     appMap.set(r.id, id);
@@ -237,7 +274,10 @@ async function migrateApplicationEvents(): Promise<void> {
   if (!tableExists("application_events")) return;
   const rows = sqlite
     .prepare("SELECT * FROM application_events")
-    .all() as any[];
+    .all() as (LegacyRow & {
+    application_id: number;
+    details: string | null;
+  })[];
   const mapped = rows
     .map((r) => ({
       id: randomUUID(),
@@ -255,7 +295,10 @@ async function migrateApplicationEvents(): Promise<void> {
 
 async function migrateEmails(): Promise<void> {
   if (!tableExists("emails")) return;
-  const rows = sqlite.prepare("SELECT * FROM emails").all() as any[];
+  const rows = sqlite.prepare("SELECT * FROM emails").all() as (LegacyRow & {
+    account_id: number | null;
+    application_id: number | null;
+  })[];
   const mapped = rows.map((r) => ({
     id: randomUUID(),
     account_id: r.account_id ? (accountMap.get(r.account_id) ?? null) : null,
@@ -281,7 +324,9 @@ async function migrateEmails(): Promise<void> {
 
 async function migrateSimple(): Promise<void> {
   if (tableExists("user_profile")) {
-    const rows = sqlite.prepare("SELECT * FROM user_profile").all() as any[];
+    const rows = sqlite
+      .prepare("SELECT * FROM user_profile")
+      .all() as LegacyRow[];
     await insert(
       "user_profile",
       rows.map((r) => ({
@@ -298,7 +343,9 @@ async function migrateSimple(): Promise<void> {
   }
 
   if (tableExists("briefings")) {
-    const rows = sqlite.prepare("SELECT * FROM briefings").all() as any[];
+    const rows = sqlite
+      .prepare("SELECT * FROM briefings")
+      .all() as (LegacyRow & { items: string | null })[];
     await insert(
       "briefings",
       rows.map((r) => ({
@@ -313,7 +360,9 @@ async function migrateSimple(): Promise<void> {
   }
 
   if (tableExists("agent_runs")) {
-    const rows = sqlite.prepare("SELECT * FROM agent_runs").all() as any[];
+    const rows = sqlite
+      .prepare("SELECT * FROM agent_runs")
+      .all() as (LegacyRow & { result: string | null })[];
     await insert(
       "agent_runs",
       rows.map((r) => ({
@@ -331,7 +380,9 @@ async function migrateSimple(): Promise<void> {
   }
 
   if (tableExists("notifications")) {
-    const rows = sqlite.prepare("SELECT * FROM notifications").all() as any[];
+    const rows = sqlite
+      .prepare("SELECT * FROM notifications")
+      .all() as LegacyRow[];
     await insert(
       "notifications",
       rows.map((r) => ({
@@ -349,7 +400,9 @@ async function migrateSimple(): Promise<void> {
   }
 
   if (tableExists("writing_samples")) {
-    const rows = sqlite.prepare("SELECT * FROM writing_samples").all() as any[];
+    const rows = sqlite
+      .prepare("SELECT * FROM writing_samples")
+      .all() as LegacyRow[];
     await insert(
       "writing_samples",
       rows.map((r) => ({
