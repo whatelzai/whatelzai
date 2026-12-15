@@ -170,3 +170,12 @@ test("revocation takes precedence, expiry is inclusive and elevated scopes remai
     false,
   );
 });
+
+test("idle starts at 90 days since last use or creation for unused sessions", () => {
+  const cutoff = now - 90 * 86_400_000;
+  for (const field of ["last_used_at", "created_at"] as const) {
+    const session = { ...base, [field]: new Date(cutoff).toISOString() };
+    assert.equal(describeSession(session, now - 1).idle, false, field);
+    assert.equal(describeSession(session, now).idle, true, field);
+  }
+});

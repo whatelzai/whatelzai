@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  motion,
-  useMotionValue,
-  useSpring,
-  useReducedMotion,
-} from "framer-motion";
+import { motion, useMotionValue, useSpring } from "framer-motion";
+
+import { useMediaQuery } from "@/lib/shell/use-media-query";
 
 export function CustomCursor() {
-  const reduced = useReducedMotion();
-  const [mounted, setMounted] = useState(false);
+  const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const precise = useMediaQuery("(pointer: fine)");
   const [visible, setVisible] = useState(false);
   const [hovering, setHovering] = useState(false);
 
@@ -23,13 +20,7 @@ export function CustomCursor() {
   const ringY = useSpring(y, { stiffness: 160, damping: 20 });
 
   useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!mounted) return;
-    if (reduced) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
+    if (!precise || reduced) return;
 
     // Signal to globals.css that the JS custom cursor is live — safe to
     // hide the native cursor. If we never reach this line (JS disabled,
@@ -67,9 +58,9 @@ export function CustomCursor() {
       document.documentElement.removeEventListener("mouseleave", onLeave);
       document.documentElement.classList.remove("has-custom-cursor");
     };
-  }, [mounted, reduced, x, y]);
+  }, [precise, reduced, x, y]);
 
-  if (!mounted || reduced) return null;
+  if (!precise || reduced) return null;
 
   return (
     <>

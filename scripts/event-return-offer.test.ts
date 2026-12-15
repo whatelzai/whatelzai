@@ -32,6 +32,11 @@ async function fixture() {
   await db.exec(migration("20261110054914_platform_event_registration"));
   await db.exec(migration("20261114071547_event_occurrence_registration"));
   await db.exec(migration("20261119010000_event_return_offer_support"));
+  // Keep the historical fixture open for the signup scenarios.
+  await db.query(
+    "update event_signup_offers set closes_at = now() + interval '1 day' where event_id = $1",
+    [target],
+  );
   await db.exec(
     `insert into event_registrations(id,event_key,email,status,checked_in_at) values('${registration}','nov12','attendee@example.test','confirmed',now()-interval '1 day');insert into event_feedback(id,event_id,registration_id) values('${feedback}','${source}','${registration}');`,
   );

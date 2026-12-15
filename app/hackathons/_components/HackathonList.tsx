@@ -68,9 +68,12 @@ export function HackathonList({
   const [view, setView] = useState<"table" | "card">("card");
   const [dateSort, setDateSort] = useState<DateSort>("none");
 
-  useEffect(() => {
+  // Preserve the manual selection until the viewport crosses the breakpoint.
+  const [previousDesktop, setPreviousDesktop] = useState(isDesktop);
+  if (previousDesktop !== isDesktop) {
+    setPreviousDesktop(isDesktop);
     setView(isDesktop ? "table" : "card");
-  }, [isDesktop]);
+  }
 
   useEffect(() => {
     if (!highlight) return;

@@ -57,8 +57,16 @@ export default function RegistrationForm({
       "invite",
     );
     if (value && /^[A-F0-9]{20}$/.test(value) && !returnOffer) {
-      setLinkedCode(value);
-      setCode(value);
+      // Apply the fragment after hydration, unless the event has changed.
+      let current = true;
+      queueMicrotask(() => {
+        if (!current) return;
+        setLinkedCode(value);
+        setCode(value);
+      });
+      return () => {
+        current = false;
+      };
     }
   }, [eventId, returnOffer]);
 

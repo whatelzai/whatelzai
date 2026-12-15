@@ -51,15 +51,15 @@ export function LeftDrawer({ isAdmin }: { isAdmin: boolean }) {
       const els = Array.from(
         document.querySelectorAll<HTMLElement>("[data-section]"),
       );
-      setSections(
-        els
-          .filter((el) => el.id && el.dataset.section)
-          .map((el) => ({
-            id: el.id,
-            label: el.dataset.section!,
-            href: el.dataset.sectionHref,
-          })),
-      );
+      const nextSections = els
+        .filter((el) => el.id && el.dataset.section)
+        .map((el) => ({
+          id: el.id,
+          label: el.dataset.section!,
+          href: el.dataset.sectionHref,
+        }));
+      setSections(nextSections);
+      if (!nextSections.length) setActiveId("");
     }, 100);
     return () => clearTimeout(timer);
   }, [pathname, mode]);
@@ -68,10 +68,7 @@ export function LeftDrawer({ isAdmin }: { isAdmin: boolean }) {
   useEffect(() => {
     if (mode !== "home") return;
     observerRef.current?.disconnect();
-    if (sections.length === 0) {
-      setActiveId("");
-      return;
-    }
+    if (sections.length === 0) return;
 
     const ratios = new Map<string, number>();
     observerRef.current = new IntersectionObserver(
@@ -126,7 +123,7 @@ export function LeftDrawer({ isAdmin }: { isAdmin: boolean }) {
         <div className="flex-1 overflow-y-auto p-4">
           {mode === "admin" && (
             <ul className="space-y-0.5">
-              {navItems.map((item, i) => {
+              {navItems.map((item) => {
                 if (item.type === "group") {
                   const groupActive = item.children.some((c) =>
                     pathname.startsWith(c.href),
