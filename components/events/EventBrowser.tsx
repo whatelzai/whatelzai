@@ -1,4 +1,9 @@
 "use client";
+import {
+  activities,
+  type CommunitySession,
+} from "@/lib/public-events/community";
+type Session = EventBrowseItem | CommunitySession;
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
@@ -12,18 +17,26 @@ import {
 } from "@/lib/public-events/calendar";
 import { priceLabel } from "@/lib/public-events/catalog";
 export default function EventBrowser({
-  events,
+  events: all,
   initialMonth,
   initialView,
   today,
 }: {
-  events: EventBrowseItem[];
+  events: Session[];
   initialMonth: string;
   initialView: "list" | "calendar";
   today: string;
 }) {
   const [view, setView] = useState(initialView),
     [month, setMonth] = useState(initialMonth);
+  const [filter, setFilter] = useState("all");
+  const events = all.filter(
+    (e) =>
+      filter === "all" ||
+      (e.format === "community" ? e.key === filter : filter === "workshops"),
+  );
+  const upcoming = events.filter((e) => !e.past);
+  const months = [...new Set(upcoming.map((e) => e.date.slice(0, 7)))];
   const shown = events.filter((e) => e.date.startsWith(month));
   function change(nextView: "list" | "calendar", nextMonth = month) {
     setView(nextView);
@@ -45,7 +58,7 @@ export default function EventBrowser({
       aria-labelledby="browse-title"
     >
       <div className="event-browser-heading">
-        <h2 id="browse-title">Find your next session.</h2>
+        <h2 id="browse-title">Schedule</h2>
         <div className="event-view-switch" aria-label="Event view">
           <button
             type="button"
@@ -58,22 +71,61 @@ export default function EventBrowser({
           <button
             type="button"
             aria-pressed={view === "calendar"}
-            onClick={() => change("calendar")}
+            onClick={() =>
+              change("calendar", shown.length ? month : (months[0] ?? month))
+            }
           >
             <CalendarDays size={18} />
             Calendar
           </button>
         </div>
       </div>
+      <div
+        className="activity-options"
+        role="group"
+        aria-label="Filter sessions"
+      >
+        {[
+          { key: "all", label: "All events" },
+          ...activities,
+          { key: "workshops", label: "Other events" },
+        ].map(({ key, label }) => (
+          <button
+            key={key}
+            aria-pressed={filter === key}
+            onClick={() => {
+              setFilter(key);
+              if (view === "calendar" && key !== "all") {
+                const matching = all.filter((e) =>
+                  e.format === "community"
+                    ? e.key === key
+                    : key === "workshops",
+                );
+                const first = matching.find((e) => !e.past) ?? matching.at(-1);
+                if (first && !matching.some((e) => e.date.startsWith(month)))
+                  change("calendar", first.date.slice(0, 7));
+              }
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {view === "list" ? (
         <div className="event-agenda-list">
-          <h3>Coming up</h3>
-          {events.filter((e) => !e.past).length ? (
-            events
-              .filter((e) => !e.past)
-              .map((e) => <EventRow key={e.id} event={e} />)
+          {months.length ? (
+            months.map((m) => (
+              <section key={m}>
+                <h3>{monthTitle(m)}</h3>
+                {upcoming
+                  .filter((e) => e.date.startsWith(m))
+                  .map((e) => (
+                    <EventRow key={e.id} event={e} />
+                  ))}
+              </section>
+            ))
           ) : (
-            <p>New sessions will appear here when they’re published.</p>
+            <p>No upcoming sessions match this selection.</p>
           )}
           <div id="previous-sessions">
             <h3>Previous sessions</h3>
@@ -140,10 +192,13 @@ export default function EventBrowser({
                           {shown
                             .filter((e) => e.date === date)
                             .map((e) => (
-                              <Link
+                              <a
                                 href={e.path}
                                 key={e.id}
                                 aria-label={`${e.cancelled ? "Cancelled · " : ""}${e.title} — ${e.dateLabel}`}
+                                data-activity={
+                                  e.format === "community" ? e.key : undefined
+                                }
                                 className={`event-calendar-session${e.format === "intensive" ? " event-calendar-intensive" : ""}`}
                               >
                                 <span className="event-calendar-full">
@@ -154,16 +209,22 @@ export default function EventBrowser({
                                   className="event-calendar-short"
                                   aria-hidden="true"
                                 >
-                                  {e.cancelled ? "×" : calendarShortLabel(e)}
+                                  {e.cancelled
+                                    ? "×"
+                                    : e.format === "community"
+                                      ? e.short
+                                      : calendarShortLabel(e)}
                                 </span>
                                 <small>
-                                  {e.format === "intensive"
-                                    ? "Intensive"
-                                    : e.format === "sharing"
-                                      ? "Sharing"
-                                      : "Weekly"}
+                                  {e.format === "community"
+                                    ? e.timeLabel
+                                    : e.format === "intensive"
+                                      ? "Intensive"
+                                      : e.format === "sharing"
+                                        ? "Sharing"
+                                        : "Weekly"}
                                 </small>
-                              </Link>
+                              </a>
                             ))}
                         </>
                       )}
@@ -173,7 +234,8 @@ export default function EventBrowser({
             ))}
           </div>
           <p className="event-calendar-legend">
-            AI = AI Skillset · MM = Money Mindset · AMI = AI Money Intensive
+            BM = Badminton · BK = Books · AI = AI training · MM = Money Mindset
+            · AMI = AI Money Intensive
             {shown.some((e) => e.cancelled) && " · × = Cancelled"}
           </p>
           <div className="event-month-agenda" aria-live="polite">
@@ -189,7 +251,42 @@ export default function EventBrowser({
     </section>
   );
 }
-function EventRow({ event: e }: { event: EventBrowseItem }) {
+function EventRow({ event: e }: { event: Session }) {
+  if (e.format === "community")
+    return (
+      <article id={e.id} className="local-session" data-activity={e.key}>
+        <time dateTime={e.date} aria-label={e.dateLabel}>
+          <span>{e.dateLabel.split(",")[0].slice(0, 3)}</span>
+          <strong>{Number(e.date.slice(-2))}</strong>
+          {new Date(e.date).toLocaleDateString("en-GB", {
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          })}
+        </time>
+        <div>
+          <h4>{e.title}</h4>
+          <strong>
+            {e.timeLabel} · {e.venue}
+          </strong>
+          <p>{e.note}</p>
+        </div>
+        {e.past ? (
+          <span>Session ended</span>
+        ) : (
+          <a
+            href={e.calendar}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={
+              "Add " + e.title + " on " + e.dateLabel + " to Google Calendar"
+            }
+          >
+            Add to Google Calendar ↗
+          </a>
+        )}
+      </article>
+    );
   return (
     <Link href={e.path} className="event-agenda-row">
       {e.poster && (

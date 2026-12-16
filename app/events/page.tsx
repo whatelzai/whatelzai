@@ -4,7 +4,7 @@ import {
   loadPublicEvents,
   publicEventNow,
 } from "@/lib/public-events/catalog-server";
-import { nextWeeklyEvent } from "@/lib/public-events/catalog";
+import { communitySessions } from "@/lib/public-events/community";
 import EventBrowser from "@/components/events/EventBrowser";
 import { browseItems, validMonth } from "@/lib/public-events/calendar";
 import "../offers.css";
@@ -12,9 +12,9 @@ import "./event-experience.css";
 import "./catalog.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Events with Edmund — AI Skillset & Money Mindset",
+  title: "Singapore events | WhatELZ AI",
   description:
-    "Upcoming weekly sessions and previous events with Edmund. Practical AI learning and money mindset, one conversation at a time.",
+    "Find badminton games, hands-on AI training, reading picnics and workshops in Singapore.",
   alternates: { canonical: "https://whatelz.ai/events" },
 };
 export default async function Page({
@@ -26,32 +26,29 @@ export default async function Page({
   const today = new Date(publicEventNow()).toLocaleDateString("en-CA", {
     timeZone: "Asia/Singapore",
   });
-  const events = await loadPublicEvents(),
-    next = nextWeeklyEvent(events, publicEventNow());
-
+  const now = publicEventNow();
+  const events = [
+    ...browseItems(await loadPublicEvents(), now),
+    ...communitySessions(now),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+  const next = events.find((e) => !e.past && !e.cancelled);
   return (
     <main className="field-wrap event-hub">
-      <header>
-        <h1>Learn. Put it to work.</h1>
-        <p>
-          Weekly sessions and occasional intensives with Edmund on AI Skillset
-          and Money Mindset. Practical ideas, questions and a useful next step.
-        </p>
-        <div className="event-hub-actions">
-          <Link className="event-primary-button" href="/events/next">
-            See the next session ↗
-          </Link>
-          <Link
-            className="text-link"
-            href="/events?view=list#previous-sessions"
-          >
-            Previous sessions ↓
-          </Link>
+      <header className="schedule-head">
+        <div>
+          <h1>Singapore events</h1>
+          <p>
+            Tuesday badminton, Thursday AI training and Saturday reading
+            picnics. All times are Singapore time.
+          </p>
         </div>
+        <Link href="/events?view=list#previous-sessions" className="text-link">
+          Previous sessions ↓
+        </Link>
       </header>
       <EventBrowser
         key={`${query.view || "list"}:${query.month || "default"}`}
-        events={browseItems(events, publicEventNow())}
+        events={events}
         today={today}
         initialView={query.view === "calendar" ? "calendar" : "list"}
         initialMonth={
