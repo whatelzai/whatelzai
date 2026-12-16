@@ -13,34 +13,6 @@ const slots = {
 };
 type Asset = { clip: string; url: string; path: string };
 type Copy = { id: string; clip: string; format: string; text: string };
-function inspect(file: File) {
-  return new Promise<void>((resolve, reject) => {
-    const v = document.createElement("video"),
-      src = URL.createObjectURL(file);
-    const done = (error?: string) => {
-      clearTimeout(timer);
-      URL.revokeObjectURL(src);
-      if (error) reject(new Error(error));
-      else resolve();
-    };
-    const timer = setTimeout(
-      () => done("Could not read the clip. Try MP4."),
-      15000,
-    );
-    v.preload = "metadata";
-    v.onerror = () => done("Your browser could not read the clip. Try MP4.");
-    v.onloadedmetadata = () =>
-      done(
-        !v.videoHeight ||
-          Math.abs(v.videoWidth / v.videoHeight - 9 / 16) > 0.02 ||
-          !Number.isFinite(v.duration) ||
-          Math.abs(v.duration - 20) > 0.25
-          ? "Choose a 9:16 clip trimmed to 20 seconds."
-          : undefined,
-      );
-    v.src = src;
-  });
-}
 async function api(week: string, body?: object) {
   const res = await fetch(
     "/api/reel-bank?week=" + week,
@@ -98,16 +70,25 @@ export default function Bank({ monday }: { monday: string }) {
     try {
       if (file.size > 100 * 1024 * 1024 || !file.size)
         throw new Error("Select a non-empty video up to 100 MB.");
-      await inspect(file);
+      const type =
+        file.type ||
+        (
+          {
+            mp4: "video/mp4",
+            mov: "video/quicktime",
+            webm: "video/webm",
+          } as Record<string, string>
+        )[file.name.split(".").pop()?.toLowerCase() ?? ""];
+      if (!type) throw new Error("Choose an MP4, MOV or WebM video.");
       const { url } = await api(week, {
         clip,
         size: file.size,
-        type: file.type,
+        type,
       });
       const result = await fetch(url, {
         method: "PUT",
         body: file,
-        headers: { "Content-Type": file.type },
+        headers: { "Content-Type": type },
       });
       if (!result.ok)
         throw new Error(
@@ -156,7 +137,11 @@ export default function Bank({ monday }: { monday: string }) {
     <main className={s.bank}>
       <small>PERSONAL / @ELZ.MING</small>
       <h1>Reel bank</h1>
-      <p>Private source clips · 9:16 · 20 seconds · MP4, MOV or WebM</p>
+      <p>
+        Upload portrait or landscape footage (MP4, MOV or WebM). Your original
+        stays private. Exports fit the full frame into 9:16 and use up to the
+        first 20 seconds. Shorter clips keep their length.
+      </p>
       <div className={s.bar}>
         <button
           disabled={!!busy}

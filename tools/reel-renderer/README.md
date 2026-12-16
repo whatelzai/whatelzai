@@ -8,7 +8,7 @@ Run in this folder with Node 22+ and npm. The locked dependencies include canvas
     node render.mjs ../copy.json clips exports writing
     node render.mjs ../copy.json clips exports all
 
-Use one 20-second vertical .mp4, .webm or .mov per name in clips/ (leg-press, writing, typing, reading, juice, pushups, walking). The fourth argument selects a zero-padded ID, one clip, all entries or a layout-only dry run without any footage. Missing, ambiguous or off-duration sources stop the batch. Each MP4 is a silent 1080×1920 H.264 center crop at 30 fps, with a JPG for quick review. Mute is intentional to avoid picking up conversations. Add music separately if needed. No publishing occurs. Existing MP4s are skipped, so use a new output folder for each revision or week.
+Use one portrait or landscape .mp4, .webm or .mov per name in clips/ (leg-press, writing, typing, reading, juice, pushups, walking). The fourth argument selects a zero-padded ID, one clip, all entries or a layout-only dry run without any footage. Missing or ambiguous sources stop the batch. Each MP4 is a silent 1080×1920 H.264 full frame with dark padding, capped at the first 20 seconds at 30 fps, with a JPG for quick review. Mute is intentional to avoid picking up conversations. Add music separately if needed. No publishing occurs. Existing MP4s are skipped, so use a new output folder for each revision or week.
 
 Use npm test to validate the sample layout.
 
