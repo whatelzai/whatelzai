@@ -90,12 +90,15 @@ test("consent explains the effects of bundled write access", () => {
 test("broader requests still show consequential permissions up front", () => {
   assert.deepEqual(summarizeGrant(consentScopes), [
     "View and edit WhatELZ content.",
-    "View subscriber details and quiz responses.",
+    "View private Reel source videos and download links, subscriber details, and quiz responses.",
     "Publish blog posts.",
     "Delete documents, dashboard cards, and quiz items.",
   ]);
   assert.deepEqual(
     summarizeGrant(consentScopes.filter((s) => s.endsWith(":read"))),
-    ["View WhatELZ content.", "View subscriber details."],
+    [
+      "View WhatELZ content.",
+      "View private Reel source videos and download links and subscriber details.",
+    ],
   );
 });

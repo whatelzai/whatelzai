@@ -39,6 +39,9 @@ test("lead plans query is restricted to verified owner and displayed lead IDs; s
         params: object,
       ) => Promise<{ plansUnavailable: boolean; upcoming: unknown[] }>;
     }>("lib/leads/server.ts", {
+      "@/lib/weos-role-server": {
+        requireBusinessTools: async () => ({ actual: "torch", preview: false }),
+      },
       "@/lib/app-access": {
         requireAssignedUser: async () => ({ id: "verified-owner" }),
       },

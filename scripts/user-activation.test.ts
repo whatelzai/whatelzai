@@ -82,12 +82,16 @@ test("activation depends on stable explicit identity links, never matching names
 });
 test("independent member gate rejects missing sign-in, missing assignment and lookup errors", async () => {
   let user: DirectoryAccount | null = null;
+  let preview = false;
   let assigned = false;
   let unavailable = false;
   let checks = 0;
   const api = load<{ requireAssignedUser: () => Promise<DirectoryAccount> }>(
     "lib/app-access.ts",
     {
+      "./weos-role-server": {
+        weosAccess: async () => ({ actual: "ember", preview }),
+      },
       react: { cache: (fn: unknown) => fn },
       "@/lib/users": { ensureUserRow: async () => user },
       "@/lib/team-assignment": {
@@ -103,6 +107,10 @@ test("independent member gate rejects missing sign-in, missing assignment and lo
   await assert.rejects(api.requireAssignedUser(), /Sign in/);
   assert.equal(checks, 0);
   user = account;
+  preview = true;
+  await assert.rejects(api.requireAssignedUser(), /Role preview/);
+  assert.equal(checks, 0);
+  preview = false;
   await assert.rejects(api.requireAssignedUser(), /assignment/);
   assigned = true;
   assert.equal((await api.requireAssignedUser()).id, account.id);
@@ -210,6 +218,10 @@ test("unassigned owner cannot reach Chat allowance or provider access", async ()
   const api = load<{ memberActor: () => Promise<unknown> }>(
     "lib/member-ai/server.ts",
     {
+      "@/lib/supabase/auth-server": {},
+      "@/lib/weos-role-server": {
+        weosAccess: async () => ({ actual: "beacon", preview: false }),
+      },
       "@/lib/users": { ensureUserRow: async () => account },
       "@/lib/admin-policy": { isOwnerUser: () => true },
       "@/lib/team-assignment": { hasTeamAssignment: async () => false },
