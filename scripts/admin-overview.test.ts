@@ -348,7 +348,7 @@ test("overview priorities resolve without waiting for EMDEE and share one connec
 });
 
 test("direct EMDEE reads need one request and only explicit absence becomes missing", async () => {
-  const calls: string[] = [];
+  const calls: unknown[] = [];
   let failure: string | null = null;
   const api = load<typeof import("../lib/daily/emdee-client")>(
     "lib/daily/emdee-client.ts",
@@ -356,9 +356,10 @@ test("direct EMDEE reads need one request and only explicit absence becomes miss
     {
       AbortSignal,
       fetch: async (_: unknown, init: { body: string }) => {
-        calls.push(JSON.parse(init.body).params.name);
+        const { params } = JSON.parse(init.body);
+        calls.push(params);
         if (failure === "rpc-missing" || failure === "rpc-other") {
-          const path = JSON.parse(init.body).params.arguments.path;
+          const path = params.arguments.arguments.path;
           return Response.json({
             error: {
               code: -32603,
@@ -397,7 +398,15 @@ test("direct EMDEE reads need one request and only explicit absence becomes miss
     expiresAt: Date.now() + 60000,
   };
   assert.ok(await api.readEmdee(connection, "fixture/doc.md"));
-  assert.deepEqual(calls, ["get_doc"]);
+  assert.deepEqual(calls, [
+    {
+      name: "read",
+      arguments: {
+        action: "get_doc",
+        arguments: { path: "fixture/doc.md", full: true },
+      },
+    },
+  ]);
   failure = "no_such_doc";
   assert.equal(await api.readEmdee(connection, "fixture/missing.md"), null);
   failure = "rpc-missing";
