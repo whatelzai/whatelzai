@@ -143,17 +143,18 @@ export default function EventBrowser({
                               <Link
                                 href={e.path}
                                 key={e.id}
-                                aria-label={`${e.title} — ${e.dateLabel}`}
+                                aria-label={`${e.cancelled ? "Cancelled · " : ""}${e.title} — ${e.dateLabel}`}
                                 className={`event-calendar-session${e.format === "intensive" ? " event-calendar-intensive" : ""}`}
                               >
                                 <span className="event-calendar-full">
+                                  {e.cancelled && "Cancelled · "}
                                   {e.title}
                                 </span>
                                 <span
                                   className="event-calendar-short"
                                   aria-hidden="true"
                                 >
-                                  {calendarShortLabel(e)}
+                                  {e.cancelled ? "×" : calendarShortLabel(e)}
                                 </span>
                                 <small>
                                   {e.format === "intensive"
@@ -173,6 +174,7 @@ export default function EventBrowser({
           </div>
           <p className="event-calendar-legend">
             AI = AI Skillset · MM = Money Mindset · AMI = AI Money Intensive
+            {shown.some((e) => e.cancelled) && " · × = Cancelled"}
           </p>
           <div className="event-month-agenda" aria-live="polite">
             <h4>In {monthTitle(month)}</h4>
@@ -216,13 +218,15 @@ function EventRow({ event: e }: { event: EventBrowseItem }) {
           {e.venue || "Venue to be announced"}
         </p>
         <span>
-          {e.past
-            ? e.attended !== null && e.attended > 0
-              ? `${e.attended} attended`
-              : "Session ended"
-            : e.priceMinor !== null
-              ? priceLabel(e.priceMinor)
-              : "Ticket details to be announced"}
+          {e.cancelled
+            ? "Cancelled"
+            : e.past
+              ? e.attended !== null && e.attended > 0
+                ? `${e.attended} attended`
+                : "Session ended"
+              : e.priceMinor !== null
+                ? priceLabel(e.priceMinor)
+                : "Ticket details to be announced"}
         </span>
       </div>
       <span className="event-row-arrow" aria-hidden="true">

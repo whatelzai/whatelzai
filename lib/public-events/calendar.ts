@@ -14,6 +14,7 @@ export type EventBrowseItem = Pick<
   | "topic"
   | "format"
   | "priceMinor"
+  | "cancelled"
   | "attended"
 > & { past: boolean };
 export function browseItems(
@@ -35,7 +36,8 @@ export function browseItems(
       timeLabel: e.timeLabel,
       format: e.format,
       topic: e.topic,
-      priceMinor: e.priceMinor,
+      cancelled: e.cancelled,
+      priceMinor: e.cancelled ? null : e.priceMinor,
       attended: e.attended,
       past: eventEnds(e) <= now,
     }))
