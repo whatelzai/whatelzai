@@ -3,6 +3,7 @@ import {
   createAttempt,
   completeAttempt,
   scoreAttempt,
+  parseQuizAnswers,
   getQuizBySlug,
 } from "@/lib/quizzes";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
-  const quiz_slug = typeof body.quiz_slug === "string" ? body.quiz_slug : null;
+  const quiz_slug = typeof body?.quiz_slug === "string" ? body.quiz_slug : null;
   if (!quiz_slug) {
     return NextResponse.json({ error: "quiz_slug required" }, { status: 400 });
   }
@@ -39,6 +40,11 @@ export async function POST(req: NextRequest) {
   const quiz = await getQuizBySlug(quiz_slug);
   if (!quiz) {
     return NextResponse.json({ error: "quiz_not_found" }, { status: 404 });
+  }
+
+  const answers = parseQuizAnswers(body.answers, quiz.questions);
+  if (!answers) {
+    return NextResponse.json({ error: "invalid_answers" }, { status: 400 });
   }
 
   const session_id =
@@ -53,9 +59,6 @@ export async function POST(req: NextRequest) {
   });
 
   // If answers included, score + complete in the same call.
-  const answers = Array.isArray(body.answers)
-    ? (body.answers as Array<{ q_id: string; choice_id: string }>)
-    : [];
   if (answers.length === 0) {
     return NextResponse.json({ attempt_id: attempt.id, archetype: null });
   }
