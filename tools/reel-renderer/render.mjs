@@ -103,11 +103,6 @@ for (const r of selected) {
     );
   requireTrue(files.length === 1, "Expected one source for " + r.clip);
   const file = path.resolve(clips, files[0]);
-  const seconds = duration(file);
-  requireTrue(
-    seconds >= 19.75 && seconds <= 20.5,
-    "Expected 20 seconds for " + file + " got " + seconds,
-  );
   sources.set(r.clip, file);
 }
 for (const row of selected) {
@@ -129,7 +124,7 @@ for (const row of selected) {
       "-i",
       png,
       "-filter_complex",
-      "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration=0.3[v];[v][1:v]overlay=0:0[o]",
+      "[0:v]setpts=PTS-STARTPTS,scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=0x182121,setsar=1,fps=30[v];[v][1:v]overlay=0:0[o]",
       "-map",
       "[o]",
       "-an",
@@ -147,7 +142,8 @@ for (const row of selected) {
       "+faststart",
       mp4,
     ]);
-    requireTrue(duration(mp4) === 20, "Unexpected duration " + base);
+    const length = duration(mp4);
+    requireTrue(length > 0 && length <= 20.05, "Unexpected duration " + base);
     run([
       "-v",
       "error",

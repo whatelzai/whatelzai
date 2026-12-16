@@ -52,6 +52,20 @@ export default async function PersonalPage() {
   const sources = personalSources(owner, week.start);
   return (
     <div className="personal-home">
+      <Link
+        className="personal-primary"
+        href={adminUrl("/admin/personal/reels")}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 10,
+          marginBottom: 20,
+          minHeight: 48,
+        }}
+      >
+        <Camera size={20} /> Upload video · Reel bank
+      </Link>
       <Suspense fallback={<WorkspaceFocusLoading />}>
         <WorkspaceFocus lane="personal" />
       </Suspense>
@@ -71,18 +85,6 @@ export default async function PersonalPage() {
           <Text s="Log expense" />
         </Link>
       </header>
-      <Link
-        href={adminUrl("/admin/personal/reels")}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          marginBottom: 20,
-        }}
-      >
-        <Camera size={18} />
-        Reel bank · @elz.ming
-      </Link>
       <nav className="personal-tool-shortcuts" aria-label="Personal tools">
         {[
           ["payday", Wallet, "Payday"],
