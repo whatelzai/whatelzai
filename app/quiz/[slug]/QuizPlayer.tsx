@@ -89,7 +89,11 @@ export function QuizPlayer({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const unlockPending = useRef(false);
   async function doUnlock(attempt_id: string) {
+    if (unlockPending.current) return;
+    unlockPending.current = true;
+    setError(null);
     setPhase("unlocking");
     try {
       const res = await fetch(`/api/quiz/attempts/${attempt_id}/unlock`, {
@@ -98,8 +102,9 @@ export function QuizPlayer({
       if (!res.ok) throw new Error(`unlock failed (${res.status})`);
       window.sessionStorage.removeItem(previewKey(slug));
       router.push(`/quiz/${slug}/result?a=${attempt_id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "unlock error");
+    } catch {
+      unlockPending.current = false;
+      setError("We couldn’t unlock your report. Please try again.");
       setPhase("preview");
     }
   }
@@ -108,11 +113,11 @@ export function QuizPlayer({
   // React state, but this is the intended external→internal sync (Clerk auth
   // → server-side unlock → redirect), so the setState-in-effect rule is off.
   useEffect(() => {
-    if (!isSignedIn || !preview || phase !== "preview") return;
+    if (!isSignedIn || !preview || error || phase !== "preview") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void doUnlock(preview.attempt_id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSignedIn, preview, phase]);
+  }, [isSignedIn, preview, phase, error]);
 
   const q = questions[currentQ];
   const progress = useMemo(
@@ -294,6 +299,14 @@ export function QuizPlayer({
           <div className="mt-6">
             {phase === "unlocking" ? (
               <p className="font-mono text-xs text-zinc-500">Unlocking…</p>
+            ) : isSignedIn && preview ? (
+              <button
+                type="button"
+                onClick={() => void doUnlock(preview.attempt_id)}
+                className="border border-zinc-900 bg-zinc-900 px-6 py-3 font-mono text-sm uppercase tracking-widest text-white hover:bg-zinc-700"
+              >
+                Try unlocking again
+              </button>
             ) : (
               <SignInButton>
                 <button className="border border-zinc-900 bg-zinc-900 px-6 py-3 font-mono text-sm uppercase tracking-widest text-white transition hover:bg-zinc-700">
@@ -305,7 +318,9 @@ export function QuizPlayer({
         </div>
 
         {error && (
-          <p className="mt-6 font-mono text-xs text-red-600">Error: {error}</p>
+          <p role="alert" className="mt-6 font-mono text-xs text-red-600">
+            {error}
+          </p>
         )}
       </>
     );
