@@ -71,15 +71,19 @@ function overlay(row) {
 const rows = JSON.parse(fs.readFileSync(copy, "utf8"));
 const ids = new Set();
 for (const row of rows) {
+  // Filenames and command-line selectors use the same textual ID.
+  if (typeof row?.id === "number") row.id = String(row.id);
   requireTrue(
-    /^\d{3}$/.test(row.id) &&
+    typeof row?.id === "string" &&
+      /^\d{3}$/.test(row.id) &&
       !ids.has(row.id) &&
+      typeof row.clip === "string" &&
       /^(leg-press|writing|typing|reading|juice|pushups|walking)$/.test(
         row.clip,
       ) &&
       typeof row.text === "string" &&
       row.text.trim(),
-    "Invalid row " + row.id,
+    "Invalid row " + row?.id,
   );
   ids.add(row.id);
 }
