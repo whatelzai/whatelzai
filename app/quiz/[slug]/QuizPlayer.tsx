@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SignInButton, useUser } from "@/components/auth/AuthControls";
 
@@ -124,10 +124,19 @@ export function QuizPlayer({
     [currentQ, questions.length],
   );
 
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
+    };
+  }, []);
+
   function selectChoice(choice_id: string) {
+    if (advanceTimer.current !== null || submitting) return;
     setAnswers((prev) => ({ ...prev, [q.id]: choice_id }));
     // Auto-advance after a tick so the visual highlight registers.
-    setTimeout(() => {
+    advanceTimer.current = setTimeout(() => {
+      advanceTimer.current = null;
       if (currentQ < questions.length - 1) {
         setCurrentQ((n) => n + 1);
       } else {
@@ -229,7 +238,7 @@ export function QuizPlayer({
               <li key={c.id}>
                 <button
                   onClick={() => selectChoice(c.id)}
-                  disabled={submitting}
+                  disabled={submitting || (!!answers[q.id] && !error)}
                   className={`w-full border p-4 text-left text-base transition ${
                     active
                       ? "border-zinc-900 bg-zinc-900 text-white"
