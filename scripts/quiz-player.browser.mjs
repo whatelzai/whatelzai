@@ -31,7 +31,7 @@ const bundle = await build({
         );
         builder.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
           contents:
-            "export const useRouter=()=>({}),useUser=()=>({isSignedIn:false}),SignInButton=()=>null",
+            "export const useRouter=()=>({push:path=>window.resultPath=path}),useUser=()=>({isSignedIn:true}),SignInButton=()=>null",
         }));
       },
     },
@@ -44,8 +44,13 @@ try {
   const page = await browser.newPage();
   page.setDefaultTimeout(3000);
   const submissions = [];
+  let unlocks = 0;
   await page.setRequestInterception(true);
   page.on("request", (request) => {
+    if (request.url() === "https://quiz.test/api/quiz/attempts/test/unlock") {
+      unlocks++;
+      return request.respond({ status: unlocks === 1 ? 503 : 200 });
+    }
     if (request.url() === "https://quiz.test/api/quiz/attempts") {
       submissions.push(JSON.parse(request.postData()).answers);
       return request.respond({
@@ -80,6 +85,14 @@ try {
   assert.deepEqual(submissions, [
     [1, 2, 3].map((n) => ({ q_id: String(n), choice_id: "a" + n })),
   ]);
+  await page.waitForSelector('[role="alert"]');
+  assert.equal(unlocks, 1, "failed unlock must wait for a manual retry");
+  await page.waitForSelector("button");
+  await page.click("button");
+  await page.waitForFunction(
+    () => window.resultPath === "/quiz/demo/result?a=test",
+  );
+  assert.equal(unlocks, 2);
 } finally {
   await browser.close();
 }
