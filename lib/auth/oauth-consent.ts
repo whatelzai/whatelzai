@@ -10,6 +10,7 @@ import {
 // explicit label here before a client can request them through OAuth.
 const actions: Record<string, Record<string, string>> = {
   View: {
+    "reels:read": "private Reel source videos and download links",
     "docs:read": "documents",
     "dashboard:read": "dashboard cards",
     "sections:read": "website sections",
@@ -82,7 +83,10 @@ export function summarizeGrant(grant: string[]): string[] {
   const canEdit = grant.some((s) => s in actions.Edit);
   const verb = canView && canEdit ? "View and edit" : canEdit ? "Edit" : "View";
   const sensitive = grant.filter(
-    (s) => s === "newsletter:subscribers:read" || s === "quiz:manage",
+    (s) =>
+      s === "newsletter:subscribers:read" ||
+      s === "reels:read" ||
+      s === "quiz:manage",
   );
   return [
     verb + " WhatELZ content.",

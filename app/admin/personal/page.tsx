@@ -71,6 +71,18 @@ export default async function PersonalPage() {
           <Text s="Log expense" />
         </Link>
       </header>
+      <Link
+        href={adminUrl("/admin/personal/reels")}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 8,
+          marginBottom: 20,
+        }}
+      >
+        <Camera size={18} />
+        Reel bank · @elz.ming
+      </Link>
       <nav className="personal-tool-shortcuts" aria-label="Personal tools">
         {[
           ["payday", Wallet, "Payday"],
