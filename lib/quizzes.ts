@@ -125,6 +125,29 @@ export async function listQuizzes(publishedOnly = true): Promise<Quiz[]> {
   return (data ?? []) as Quiz[];
 }
 
+// Empty answers start an attempt. Each submitted choice must belong to its question.
+export function parseQuizAnswers(
+  input: unknown,
+  questions: ReadonlyArray<{
+    id: string;
+    choices: ReadonlyArray<{ id: string }>;
+  }>,
+) {
+  const answers: Array<{ q_id: string; choice_id: string }> = [];
+  if (input === undefined) return answers;
+  if (!Array.isArray(input) || input.length > questions.length) return null;
+  const remaining = new Map(questions.map((q) => [q.id, q.choices]));
+  for (const answer of input) {
+    if (!answer || typeof answer !== "object") return null;
+    const { q_id, choice_id } = answer;
+    if (!remaining.get(q_id)?.some((choice) => choice.id === choice_id))
+      return null;
+    remaining.delete(q_id);
+    answers.push({ q_id, choice_id });
+  }
+  return answers;
+}
+
 // Scoring — sum archetype_weights across all chosen options.
 // Tie-breaker: lowest sort_order on quiz_archetypes wins (declared order).
 export function scoreAttempt(
