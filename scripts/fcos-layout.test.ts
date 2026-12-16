@@ -9,9 +9,17 @@ for (const surface of ["app", "public", "admin"])
   test(`root ${surface} layout keeps member loading free of unused identity/admin reads`, async () => {
     let auth = 0,
       identity = 0,
+      roleReads = 0,
       languageReads = 0;
     const testModule = { exports: {} };
     const mocks: Record<string, unknown> = {
+      "@/lib/weos-role-server": {
+        weosAccess: async () => {
+          roleReads++;
+          return { role: "torch" };
+        },
+      },
+      "@/components/fcos/WeosRoleContext": { WeosRoleProvider: () => null },
       "@/lib/fcos/language-server": {
         getMemberLanguage: async () => {
           languageReads++;
@@ -67,6 +75,7 @@ for (const surface of ["app", "public", "admin"])
     };
     const child = "protected page content";
     await exports.default({ children: child });
+    assert.equal(roleReads, surface === "public" ? 0 : 1);
     assert.equal(languageReads, surface === "app" ? 1 : 0);
     assert.equal(auth, surface === "app" ? 0 : 1);
     assert.equal(identity, surface === "app" ? 0 : 1);
