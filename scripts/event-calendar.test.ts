@@ -71,3 +71,14 @@ test("browser payload excludes source metadata, event keys and private notes; pa
   assert.ok(!JSON.stringify(item).includes("PRIVATE"));
   assert.equal(item.path, "/events/ELZ-EVT-0006");
 });
+
+test("retained cancelled listings remain identifiable without a ticket price", () => {
+  const session = event("ELZ-EVT-0012", "2027-01-15", "weekly", "listed");
+  const cancelled = { ...session, cancelled: true, priceMinor: 800 };
+  const now = Date.parse("2027-01-01");
+  const [item] = browseItems([cancelled], now);
+  assert.equal(item.path, session.path);
+  assert.equal(item.cancelled, true);
+  assert.equal(item.priceMinor, null);
+  assert.equal(nextWeeklyEvent([cancelled], now), null);
+});
