@@ -264,3 +264,30 @@ test("checkout and payment verification use the persisted authorized8 or13 amoun
   );
   assert.equal(offerTime(299), "4:59");
 });
+
+test("registration closing blocks both unclaimed and claimed return offers", async () => {
+  const db = await fixture();
+  try {
+    await db.exec(migration("20261119010100_publish_december8_weekly"));
+    assert.ok((await issue(db)).rows[0].id);
+    const closeRegistration = () =>
+      db.query(
+        "update event_signup_offers set closes_at = now() where event_id = $1",
+        [target],
+      );
+
+    await closeRegistration();
+    await assert.rejects(claim(db), /REGISTRATION_CLOSED/);
+    await db.query(
+      "update event_signup_offers set closes_at = now() + interval '1 day' where event_id = $1",
+      [target],
+    );
+    await claim(db);
+    await closeRegistration();
+    await assert.rejects(reserve(db), /RETURN_OFFER_MISMATCH/);
+    const attempts = await db.query("select id from event_signup_attempts");
+    assert.equal(attempts.rows.length, 0);
+  } finally {
+    await db.close();
+  }
+});
