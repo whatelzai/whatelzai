@@ -46,9 +46,16 @@ test("team focus follows each verified account link, with unlinked members denie
   ).outputText;
   const testModule = { exports: {} };
   const actual = createRequire(import.meta.url);
+  let businessAccess = false;
+  let tableReads = 0;
   const mocks: Record<string, unknown> = {
     "server-only": {},
     "./model": model,
+    "@/lib/weos-role-server": {
+      requireBusinessTools: async () => {
+        if (!businessAccess) throw new Error("Business access required");
+      },
+    },
     "@/lib/admin-policy": {
       isOwnerUser: (user: { id: string }) => user.id === ownerUser,
     },
@@ -56,6 +63,7 @@ test("team focus follows each verified account link, with unlinked members denie
     "@/lib/supabase-server": {
       supabaseAdmin: {
         from(table: string) {
+          tableReads++;
           const filters = new Map<string, string>();
           const result = () => {
             if (table === "business_teams")
@@ -103,6 +111,9 @@ test("team focus follows each verified account link, with unlinked members denie
   const { loadTeamView } = testModule.exports as {
     loadTeamView: () => Promise<TeamView | null>;
   };
+  await assert.rejects(loadTeamView(), /Business access required/);
+  assert.equal(tableReads, 0);
+  businessAccess = true;
   assert.equal((await loadTeamView())?.focusId, ownerPerson);
   userId = memberUser;
   const memberView = await loadTeamView();
