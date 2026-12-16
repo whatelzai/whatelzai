@@ -1,0 +1,136 @@
+.bank {
+  max-width: 980px;
+  margin: auto;
+  padding: 12px;
+  color: var(--admin-text, inherit);
+}
+.bank small {
+  letter-spacing: 0.14em;
+  font-weight: 650;
+}
+.bank h1 {
+  font-size: clamp(30px, 5vw, 46px);
+  letter-spacing: -0.045em;
+  margin: 6px 0;
+}
+.bank p {
+  opacity: 0.78;
+  font-size: 14px;
+  margin: 10px 0 22px;
+}
+.bank p[role="alert"] {
+  color: #cb4933;
+  opacity: 1;
+}
+.bank h2 {
+  font-size: 19px;
+  margin: 18px 0;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 5%;
+}
+.bar,
+.row,
+.bank label,
+.bank button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bar {
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 12px 0;
+}
+.bank label,
+.bank button {
+  padding: 10px;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  position: relative;
+}
+.bank label,
+.bar button {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 14px;
+  width: fit-content;
+}
+.bank button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.bank input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.bank label:focus-within {
+  outline: 2px solid currentColor;
+}
+.row {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  padding: 9px 4px;
+  font-size: 15px;
+}
+.row[data-selected="true"] {
+  background: color-mix(in srgb, #28aa92 12%, transparent);
+  border-radius: 10px;
+}
+.row button {
+  flex: 1;
+  text-align: left;
+}
+.preview {
+  width: 100%;
+  max-width: 330px;
+  aspect-ratio: 9/16;
+  background: #182121;
+  color: white;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  position: relative;
+  container-type: inline-size;
+}
+.preview video {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.65);
+}
+.preview b {
+  pointer-events: none;
+  z-index: 1;
+  color: #ffe58a;
+  font-family: Arial, sans-serif;
+  line-height: 1.16;
+  width: 63%;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #000;
+}
+@media (max-width: 700px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .row button {
+    padding: 6px;
+  }
+  .row {
+    gap: 4px;
+  }
+  .bank {
+    padding: 4px;
+  }
+}

@@ -1,3 +1,4 @@
+import { listReelClips } from "@/lib/reel-bank";
 import { compactTools, resolveCall } from "@/lib/mcp-compact";
 import { mcpOrigin } from "@/lib/mcp-host";
 import { preparePost, publishPost } from "@/lib/social/publish";
@@ -94,6 +95,7 @@ const TOOLS: Record<
   string,
   (args: ToolArgs, owner: string) => Promise<unknown>
 > = {
+  "reels.list_clips": (args, owner) => listReelClips(owner, args),
   social_prepare_post: (args, owner) => preparePost(owner, args),
   social_publish_post: (args, owner) => publishPost(owner, args),
   list_docs: async () => listDocs(),
@@ -366,6 +368,23 @@ const TOOLS: Record<
 };
 
 const TOOL_SCHEMAS = [
+  {
+    name: "reels.list_clips",
+    description:
+      "List the latest private @elz.ming source videos by slot for a Monday week start. Download URLs expire in 10 minutes. Keep them private.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["week"],
+      properties: {
+        week: {
+          type: "string",
+          format: "date",
+          description: "Monday, YYYY-MM-DD (Singapore).",
+        },
+      },
+    },
+  },
   {
     name: "social_prepare_post",
     description:
@@ -1186,6 +1205,7 @@ const TOOL_SCHEMAS = [
 // satisfy narrower scopes. `initialize`, `tools/list`, and `describe_tools`
 // are introspection-only and require only a valid (any-scope) token.
 const TOOL_SCOPES: Record<string, string> = {
+  "reels.list_clips": "reels:read",
   social_prepare_post: "social:prepare",
   social_publish_post: "social:publish",
   // website-docs
