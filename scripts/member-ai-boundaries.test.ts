@@ -8,6 +8,39 @@ import * as model from "../lib/member-ai/model";
 import { createReplyStream } from "../lib/member-ai/reply-stream";
 import { readReply } from "../lib/member-ai/stream";
 import * as profileUsage from "../lib/profile/usage";
+function conversationAuth(userId: string) {
+  return {
+    createAuthClient: async () => ({
+      from(table: string) {
+        assert.equal(table, "member_ai_conversations");
+        const filters = new Map<string, unknown>();
+        return {
+          select() {
+            return this;
+          },
+          eq(key: string, value: string) {
+            filters.set(key, value);
+            return this;
+          },
+          is(key: string, value: unknown) {
+            filters.set(key, value);
+            return this;
+          },
+          async maybeSingle() {
+            assert.equal(filters.get("user_id"), userId);
+            assert.equal(filters.get("preview_role"), null);
+            assert.equal(
+              filters.get("id"),
+              "33333333-3333-4333-8333-333333333333",
+            );
+            return { data: { id: filters.get("id") }, error: null };
+          },
+        };
+      },
+    }),
+  };
+}
+
 const requireNode = createRequire(import.meta.url);
 function load<T>(
   file: string,
@@ -51,6 +84,13 @@ test("member route rejects disabled, cross-origin and inactive calls before prov
     const route = load<{ POST: (request: Request) => Promise<Response> }>(
       "app/api/member/assistant/route.ts",
       {
+        "@/lib/fcos/database-context": {},
+        "@/lib/supabase/auth-server": {
+          createAuthClient: async () => {
+            queries++;
+            throw Error("unexpected read");
+          },
+        },
         "@/lib/supabase-server": {
           supabaseAdmin: {
             rpc: async () => {
@@ -217,6 +257,14 @@ test("Chat eligibility follows tree activation, not owner identity, and enrollme
     const server = load<{
       memberActor: () => Promise<{ user: { id: string } }>;
     }>("lib/member-ai/server.ts", {
+      "@/lib/supabase/auth-server": {},
+      "@/lib/weos-role-server": {
+        weosAccess: async () => ({
+          actual: "ember",
+          role: "ember",
+          preview: false,
+        }),
+      },
       "@/lib/team-assignment": { hasTeamAssignment: async () => assigned },
       "@/lib/users": { ensureUserRow: async () => user },
       "@/lib/admin-policy": { isOwnerUser: () => false },
@@ -333,6 +381,9 @@ test("team-note reads require current permission for the verified recipient befo
     const sharing = load<{
       loadSharedBriefing: (id: string) => Promise<unknown>;
     }>("lib/fcos/sharing.ts", {
+      "@/lib/weos-role-server": {
+        requireBusinessTools: async () => ({ actual: "torch" }),
+      },
       "./server": { fcosOwner: async () => "verified-recipient" },
       "@/lib/team/server": {},
       "@/lib/supabase-server": {
@@ -518,12 +569,86 @@ test("note grants use the verified owner and selected team label; revocation is 
 test("blank Chat skips transcript reads while latest Chat loads only its owner's messages", async () => {
   for (const blank of [true, false]) {
     const calls: { table: string; filters: unknown[][] }[] = [];
+    const db = {
+      from: (table: string) => {
+        const call = { table, filters: [] as unknown[][] };
+        calls.push(call);
+        return {
+          select() {
+            return this;
+          },
+          eq(...args: unknown[]) {
+            call.filters.push(args);
+            return this;
+          },
+          is(...args: unknown[]) {
+            call.filters.push(args);
+            return this;
+          },
+          in() {
+            return this;
+          },
+          not() {
+            return this;
+          },
+          order() {
+            return this;
+          },
+          limit: async () => ({
+            error: null,
+            data:
+              table === "member_ai_conversations"
+                ? [{ id: "latest" }]
+                : table === "member_ai_messages"
+                  ? [
+                      {
+                        id: "message",
+                        role: "assistant",
+                        body: "Example",
+                        proposals: [],
+                      },
+                    ]
+                  : [],
+          }),
+          maybeSingle: async () => ({
+            error: null,
+            data:
+              table === "member_ai_access"
+                ? {
+                    active: true,
+                    model: "gpt-6-luna",
+                    current_cycle_id: null,
+                  }
+                : table === "member_ai_conversations"
+                  ? { id: "latest" }
+                  : null,
+          }),
+        };
+      },
+    };
     const server = load<{
       memberWorkspace: (
         id?: string,
         blank?: boolean,
       ) => Promise<{ selected: string | null; messages: unknown[] }>;
     }>("lib/member-ai/server.ts", {
+      "@/lib/supabase/auth-server": {
+        createAuthClient: async () => ({
+          from(table: string) {
+            assert.ok(
+              ["member_ai_messages", "member_ai_conversations"].includes(table),
+            );
+            return db.from(table);
+          },
+        }),
+      },
+      "@/lib/weos-role-server": {
+        weosAccess: async () => ({
+          actual: "beacon",
+          role: "beacon",
+          preview: false,
+        }),
+      },
       "@/lib/team-assignment": { hasTeamAssignment: async () => true },
       "@/lib/users": {
         ensureUserRow: async () => ({
@@ -546,56 +671,13 @@ test("blank Chat skips transcript reads while latest Chat loads only its owner's
             },
             error: null,
           }),
-          from: (table: string) => {
-            const call = { table, filters: [] as unknown[][] };
-            calls.push(call);
-            return {
-              select() {
-                return this;
-              },
-              eq(...args: unknown[]) {
-                call.filters.push(args);
-                return this;
-              },
-              in() {
-                return this;
-              },
-              not() {
-                return this;
-              },
-              order() {
-                return this;
-              },
-              limit: async () => ({
-                error: null,
-                data:
-                  table === "member_ai_conversations"
-                    ? [{ id: "latest" }]
-                    : table === "member_ai_messages"
-                      ? [
-                          {
-                            id: "message",
-                            role: "assistant",
-                            body: "Example",
-                            proposals: [],
-                          },
-                        ]
-                      : [],
-              }),
-              maybeSingle: async () => ({
-                error: null,
-                data:
-                  table === "member_ai_access"
-                    ? {
-                        active: true,
-                        model: "gpt-6-luna",
-                        current_cycle_id: null,
-                      }
-                    : table === "member_ai_conversations"
-                      ? { id: "latest" }
-                      : null,
-              }),
-            };
+          from(table: string) {
+            assert.ok(
+              !["member_ai_messages", "member_ai_conversations"].includes(
+                table,
+              ),
+            );
+            return db.from(table);
           },
         },
       },
@@ -784,6 +866,8 @@ test("streaming route keeps settlement alive after disconnect and replay cannot 
   const route = load<{ POST: (request: Request) => Promise<Response> }>(
     "app/api/member/assistant/route.ts",
     {
+      "@/lib/fcos/database-context": {},
+      "@/lib/supabase/auth-server": conversationAuth(user),
       "next/server": {
         after: (task: Promise<unknown> | (() => Promise<unknown>)) => {
           if (typeof task !== "function") pendingAfter.push(task);
@@ -894,6 +978,8 @@ test("streaming route sends an explicit error only after retaining an uncertain 
   const route = load<{ POST: (request: Request) => Promise<Response> }>(
     "app/api/member/assistant/route.ts",
     {
+      "@/lib/fcos/database-context": {},
+      "@/lib/supabase/auth-server": conversationAuth("fixture-user"),
       "next/server": {
         after: (task: Promise<unknown> | (() => Promise<unknown>)) => {
           if (typeof task !== "function") tasks.push(task);
