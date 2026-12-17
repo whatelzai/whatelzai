@@ -1,8 +1,5 @@
 "use client";
-import {
-  activities,
-  type CommunitySession,
-} from "@/lib/public-events/community";
+import type { CommunitySession } from "@/lib/public-events/community";
 type Session = EventBrowseItem | CommunitySession;
 import Image from "next/image";
 import Link from "next/link";
@@ -29,6 +26,9 @@ export default function EventBrowser({
 }) {
   const [view, setView] = useState(initialView),
     [month, setMonth] = useState(initialMonth);
+  const activities = all
+    .filter((e) => e.format === "community")
+    .sort((a, b) => a.key.localeCompare(b.key));
   const [filter, setFilter] = useState("all");
   const events = all.filter(
     (e) =>
@@ -195,7 +195,7 @@ export default function EventBrowser({
                               <a
                                 href={e.path}
                                 key={e.id}
-                                aria-label={`${e.cancelled ? "Cancelled · " : ""}${e.title} — ${e.dateLabel}`}
+                                aria-label={`${e.cancelled ? "Cancelled · " : ""}${e.title} — ${e.dateLabel}${e.format === "community" ? " · " + e.price : ""}`}
                                 data-activity={
                                   e.format === "community" ? e.key : undefined
                                 }
@@ -217,7 +217,7 @@ export default function EventBrowser({
                                 </span>
                                 <small>
                                   {e.format === "community"
-                                    ? e.timeLabel
+                                    ? e.timeLabel + " · " + e.price
                                     : e.format === "intensive"
                                       ? "Intensive"
                                       : e.format === "sharing"
@@ -265,7 +265,9 @@ function EventRow({ event: e }: { event: Session }) {
           })}
         </time>
         <div>
-          <h4>{e.title}</h4>
+          <h4>
+            {e.title} <span className="session-price">{e.price}</span>
+          </h4>
           <strong>
             {e.timeLabel} · {e.venue}
           </strong>

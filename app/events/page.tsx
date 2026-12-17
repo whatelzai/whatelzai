@@ -4,7 +4,7 @@ import {
   loadPublicEvents,
   publicEventNow,
 } from "@/lib/public-events/catalog-server";
-import { communitySessions } from "@/lib/public-events/community";
+import { nextCommunitySessions } from "@/lib/public-events/community";
 import EventBrowser from "@/components/events/EventBrowser";
 import { browseItems, validMonth } from "@/lib/public-events/calendar";
 import "../offers.css";
@@ -29,7 +29,7 @@ export default async function Page({
   const now = publicEventNow();
   const events = [
     ...browseItems(await loadPublicEvents(), now),
-    ...communitySessions(now),
+    ...nextCommunitySessions(now),
   ].sort((a, b) => a.date.localeCompare(b.date));
   const next = events.find((e) => !e.past && !e.cancelled);
   return (

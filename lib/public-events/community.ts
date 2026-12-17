@@ -3,13 +3,14 @@ const series = [
   {
     key: "badminton",
     label: "Badminton",
+    price: "S$15",
     short: "BM",
     title: "Badminton Smash",
     venue: "Singapore Badminton Stadium (tentative)",
     timeLabel: "7–9 pm",
     start: "1900",
     end: "2100",
-    note: "S$13 per player. Ten players including the host. Court booking pending.",
+    note: "Ten players including the host. Court booking pending.",
     dates: [
       "2026-12-22",
       "2026-12-29",
@@ -31,6 +32,7 @@ const series = [
   {
     key: "training",
     label: "AI training",
+    price: "S$20",
     short: "AI",
     title: "Hands-on AI Training",
     venue: "Paya Lebar",
@@ -55,6 +57,7 @@ const series = [
   {
     key: "books",
     label: "Books",
+    price: "Free",
     short: "BK",
     title: "Books & Breakfast",
     venue: "Bishan-Ang Mo Kio Park",
@@ -74,7 +77,7 @@ const series = [
     ],
   },
 ] as const;
-export const activities = series.map(({ key, label }) => ({ key, label }));
+
 export function communitySessions(now: number) {
   return series
     .flatMap(({ dates, start, end, ...s }) =>
@@ -88,7 +91,7 @@ export function communitySessions(now: number) {
           dates: stamp(start) + "/" + stamp(end),
           ctz: "Asia/Singapore",
           location: s.venue + ", Singapore",
-          details: s.note,
+          details: s.price + " · " + s.note,
         });
         return {
           ...s,
@@ -118,3 +121,12 @@ export function communitySessions(now: number) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 export type CommunitySession = ReturnType<typeof communitySessions>[number];
+
+export function nextCommunitySessions(now: number) {
+  const seen = new Set<string>();
+  return communitySessions(now).filter((e) => {
+    if (e.past || e.cancelled || seen.has(e.key)) return false;
+    seen.add(e.key);
+    return true;
+  });
+}

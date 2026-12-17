@@ -699,3 +699,20 @@
     margin-bottom: 14px;
   }
 }
+.local-session h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.session-price {
+  font:
+    700 16px/1.25 var(--font-geist-sans, Arial),
+    sans-serif;
+  letter-spacing: 0;
+  background: var(--session);
+  color: var(--brand-ink);
+  padding: 4px 9px;
+  border-radius: 6px;
+  white-space: nowrap;
+}

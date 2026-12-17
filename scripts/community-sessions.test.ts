@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { communitySessions } from "../lib/public-events/community";
+import {
+  communitySessions,
+  nextCommunitySessions,
+} from "../lib/public-events/community";
 const sessions = communitySessions(Date.parse("2026-12-17T00:00:00+08:00"));
 assert.equal(new Set(sessions.map((e) => e.date)).size, 34);
 assert.deepEqual(
@@ -34,3 +37,37 @@ assert.equal(
   ).length,
   5,
 );
+const next = (time: string) =>
+  nextCommunitySessions(Date.parse(time + "+08:00"));
+assert.deepEqual(
+  next("2026-12-17T00:00").map((e) => [e.date, e.price]),
+  [
+    ["2026-12-22", "S$15"],
+    ["2027-01-02", "Free"],
+    ["2027-01-07", "S$20"],
+  ],
+);
+for (const session of sessions) {
+  const end = new Date(
+    session.date +
+      "T" +
+      { badminton: "21:00", training: "21:30", books: "10:00" }[session.key] +
+      ":00+08:00",
+  ).getTime();
+  assert.equal(
+    nextCommunitySessions(end - 1).find((e) => e.key === session.key)?.id,
+    session.id,
+  );
+  const following = nextCommunitySessions(end);
+  assert.equal(new Set(following.map((e) => e.key)).size, following.length);
+  assert.equal(
+    following.find((e) => e.key === session.key)?.id,
+    sessions.find((e) => e.key === session.key && e.date > session.date)?.id,
+  );
+  assert.ok(
+    new URL(session.calendar).searchParams
+      .get("details")
+      ?.startsWith(session.price),
+  );
+}
+assert.deepEqual(next("2027-03-30T21:00"), []);
