@@ -47,7 +47,7 @@ export default async function Marketing() {
       <header>
         <p className="text-xs font-semibold tracking-widest">02 / MARKETING</p>
         <h1 className="my-2 text-3xl font-semibold">Content studio</h1>
-        <p>@elz.ming · @kingstonshuo · @whatelz.ai</p>
+        <a href="#accounts" className="underline">Social accounts · 6 platforms</a>
         <div className="mt-4 flex flex-wrap gap-5 text-sm underline">
           <a
             href="https://drive.google.com/drive/folders/1S4vlaR26jnSVSTJQpZh1nRidghl4qvBa"
@@ -73,6 +73,35 @@ export default async function Marketing() {
         Upload video · @elz.ming Reel Bank
         <ArrowUpRight className="ml-auto" />
       </Link>
+      <section id="accounts" className="scroll-mt-24">
+        <h2 className="text-xl font-semibold">Social accounts</h2>
+        <ul className="mt-3 divide-y rounded-2xl border px-4">
+          {[
+            ["Instagram", "@elz.ming", "https://www.instagram.com/elz.ming/", ""],
+            ["Instagram", "@whatelz.ai", "https://www.instagram.com/whatelz.ai/", ""],
+            ["Instagram", "@kingstonshuo", "https://www.instagram.com/kingstonshuo/", ""],
+            ["Instagram", "@elzinsg", "https://www.instagram.com/elzinsg/", ""],
+            ["Threads", "新加坡 AI 小哥", "", "Linked to @whatelz.ai · handle unconfirmed"],
+            ["Xiaohongshu", "2706663089", "", "新加坡 AI 小哥"],
+            ["YouTube", "@whatelzai", "https://www.youtube.com/@whatelzai", ""],
+            ["Medium", "@whatelz.ai", "https://medium.com/@whatelz.ai", ""],
+            ["X", "@Elz0202", "https://x.com/Elz0202", ""],
+          ].map(([platform, name, url, note]) => (
+            <li key={platform + name} className="py-3 sm:flex sm:gap-4">
+              <strong className="block sm:w-32">{platform}</strong>
+              <div>
+                {url ? (
+                  <a className="inline-flex items-center gap-1 underline" href={url} target="_blank" rel="noreferrer">
+                    {name}<ArrowUpRight size={15} />
+                  </a>
+                ) : name}
+                {note && <span className="block text-sm opacity-75">{note}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-sm">Previous X account · @whatelz_ai · Reference only</p>
+      </section>
       <section>
         <h2 className="mb-2 text-xl font-semibold">Google Drive</h2>
         <p className="mb-4 text-sm">
