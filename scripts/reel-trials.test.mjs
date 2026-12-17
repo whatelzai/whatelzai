@@ -23,7 +23,12 @@ function fixture(t) {
   };
   const set = (...rows) => writeFileSync(file, JSON.stringify(rows));
   set(job);
-  const replies = { account: "elz.ming", status: "IN_PROGRESS", fail: false };
+  const replies = {
+    account: "elz.ming",
+    followers: 215,
+    status: "IN_PROGRESS",
+    fail: false,
+  };
   const http = async (url, init) => {
     const endpoint = url.split("/v27.0/")[1];
     calls.push({ endpoint, body: init.body ? JSON.parse(init.body) : null });
@@ -31,6 +36,11 @@ function fixture(t) {
       throw Error("disconnected");
     const payload = {
       "100?fields=id,username": { id: "100", username: replies.account },
+      "100?fields=id,username,followers_count": {
+        id: "100",
+        username: replies.account,
+        followers_count: replies.followers,
+      },
       "100/media": { id: "101" },
       "101?fields=status_code": { status_code: replies.status },
       "100/media_publish": { id: "102" },
@@ -118,4 +128,31 @@ test("fail closed on ambiguous publication result", async (t) => {
     calls.filter((c) => c.endpoint === "100/media_publish").length,
     1,
   );
+});
+
+test("legacy trial approvals respect the live 200 threshold at creation and publication", async (t) => {
+  const { execute, replies, calls, ledger } = fixture(t);
+  for (const count of [undefined, null, "200", -1, 200.5]) {
+    replies.followers = count;
+    await assert.rejects(execute(), /Cannot verify follower count/);
+  }
+  for (const count of [0, 199]) {
+    replies.followers = count;
+    await assert.rejects(execute(), /WhatELZ Reel Bank/);
+  }
+  assert.ok(calls.every((c) => !c.body));
+  replies.followers = 200;
+  assert.equal((await execute()).mode, "processing");
+  replies.status = "FINISHED";
+  replies.followers = 199;
+  await assert.rejects(execute(), /WhatELZ Reel Bank/);
+  replies.followers = undefined;
+  await assert.rejects(execute(), /Cannot verify follower count/);
+  assert.equal(ledger()[0].phase, "processing");
+  assert.deepEqual(
+    calls.filter((c) => c.body).map((c) => c.endpoint),
+    ["100/media"],
+  );
+  replies.followers = 201;
+  assert.equal((await execute()).mode, "published");
 });

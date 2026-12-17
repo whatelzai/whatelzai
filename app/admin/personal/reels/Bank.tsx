@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Upload, Download } from "lucide-react";
 import s from "./bank.module.css";
+import Schedule, { type ConnectionResult } from "./Schedule";
 const slots = {
   "leg-press": "Leg press",
   writing: "Writing",
@@ -31,7 +32,57 @@ async function api(week: string, body?: object) {
 function shift(week: string, n: number) {
   return new Date(Date.parse(week) + 86400000 * n).toISOString().slice(0, 10);
 }
-export default function Bank({ monday }: { monday: string }) {
+export default function Bank({
+  monday,
+  connection,
+}: {
+  monday: string;
+  connection?: ConnectionResult;
+}) {
+  const [view, setView] = useState<"sources" | "schedule">(
+    connection ? "schedule" : "sources",
+  );
+  useEffect(() => {
+    if (!connection) return;
+    const url = new URL(window.location.href);
+    if (
+      url.searchParams.get("reelAccount") !== connection.account ||
+      url.searchParams.get("connection") !== connection.outcome
+    )
+      return;
+    url.searchParams.delete("reelAccount");
+    url.searchParams.delete("connection");
+    window.history.replaceState(window.history.state, "", url);
+  }, [connection]);
+  return (
+    <div className={s.shell}>
+      <header className={s.title}>
+        <h1>Reel bank</h1>
+        <div role="group" aria-label="Reel bank views">
+          <button
+            aria-pressed={view === "sources"}
+            onClick={() => setView("sources")}
+          >
+            Source footage
+          </button>
+          <button
+            aria-pressed={view === "schedule"}
+            onClick={() => setView("schedule")}
+          >
+            Schedule
+          </button>
+        </div>
+      </header>
+      <div hidden={view !== "sources"}>
+        <Sources monday={monday} active={view === "sources"} />
+      </div>
+      <div hidden={view !== "schedule"}>
+        <Schedule active={view === "schedule"} connection={connection} />
+      </div>
+    </div>
+  );
+}
+function Sources({ monday, active }: { monday: string; active: boolean }) {
   const [week, setWeek] = useState(monday);
   const [clips, setClips] = useState<Asset[]>([]);
   const [busy, setBusy] = useState("Loading");
@@ -134,9 +185,7 @@ export default function Bank({ monday }: { monday: string }) {
   }
   const current = clips.find((c) => c.clip === selected);
   return (
-    <main className={s.bank}>
-      <small>PERSONAL / @ELZ.MING</small>
-      <h1>Reel bank</h1>
+    <div className={s.bank}>
       <p>
         Upload portrait or landscape footage (MP4, MOV or WebM). Your original
         stays private. Exports fit the full frame into 9:16 and use up to the
@@ -233,7 +282,7 @@ export default function Bank({ monday }: { monday: string }) {
         <section>
           <h2>{slots[selected as keyof typeof slots]}</h2>
           <div className={s.preview}>
-            {current ? (
+            {active && current ? (
               <video
                 key={current.url}
                 src={current.url}
@@ -278,6 +327,6 @@ export default function Bank({ monday }: { monday: string }) {
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }
