@@ -302,6 +302,8 @@ export const chinese: Record<string, string> = {
   Personal: "个人",
   "AI Business": "AI 业务",
   "Network Marketing": "网络营销",
+  Marketing: "市场推广",
+  "NM Business": "网络营销业务",
   "Day Job": "本职工作",
   "Your command centre": "你的指挥中心",
   "My profile": "个人资料",

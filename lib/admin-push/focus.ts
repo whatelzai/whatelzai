@@ -1,5 +1,5 @@
 import { DEFAULT_FOCUS, focusAt, validFocusSettings } from "../admin-focus";
-import { cleanAdminPath } from "../admin-navigation";
+import { cleanAdminPath, pillarLabel } from "../admin-navigation";
 
 /** Only recent real transitions: no onboarding, midnight duplicates or old catch-up. */
 export function focusPushCandidate(now: Date, stored: unknown, since: string) {
@@ -17,7 +17,7 @@ export function focusPushCandidate(now: Date, stored: unknown, since: string) {
   const previous = focusAt(new Date(next.startsAt - 1), config);
   if (previous.space === next.space) return null;
   return {
-    title: `Time for ${next.space}`,
+    title: `Time for ${pillarLabel(next.space)}`,
     url: cleanAdminPath(next.path),
     tag: `focus-${next.key}`,
     path: `focus:${next.key}`,

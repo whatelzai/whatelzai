@@ -43,7 +43,12 @@ export function WorkspaceFocusView({
 }) {
   const { t, preferences } = useAdminPreferences();
   const [focused, setFocused] = useState<string | null>(null);
-  const horizons = focusHorizons(tasks, events, day, lane);
+  const horizons = focusHorizons(
+    lane ? tasks : (tasks?.filter((t) => t.lane !== "day-job") ?? null),
+    lane ? events : events.filter((e) => e.lane !== "day-job"),
+    day,
+    lane,
+  );
   const date = (d: string) =>
     new Date(d + "T12:00:00Z").toLocaleDateString(
       preferences.language === "zh" ? "zh-SG" : "en-SG",

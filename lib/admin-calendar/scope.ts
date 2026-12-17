@@ -1,4 +1,4 @@
-import { adminWorkstreams, cleanAdminPath } from "@/lib/admin-navigation";
+import { calendarWorkstreams, cleanAdminPath } from "@/lib/admin-navigation";
 export type CalendarScope =
   | "all"
   | "personal"
@@ -14,7 +14,7 @@ export function calendarScope(value: string | undefined | null): CalendarScope {
 }
 export function calendarWorkspace(scope: CalendarScope) {
   return (
-    adminWorkstreams.find((w) => cleanAdminPath(w.path) === "/" + scope)
+    calendarWorkstreams.find((w) => cleanAdminPath(w.path) === "/" + scope)
       ?.label ?? "Overview"
   );
 }

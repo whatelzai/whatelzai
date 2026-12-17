@@ -20,7 +20,14 @@ const at = (local: string) => focusAt(new Date(`${local}+08:00`));
 test("Personal is a schedulable Home epic", () => {
   assert.deepEqual(
     adminFocusSpaces.map((item) => item.label),
-    ["Overview", "Personal", "AI Business", "Network Marketing", "Day Job"],
+    [
+      "Overview",
+      "Personal",
+      "Marketing",
+      "AI Business",
+      "Network Marketing",
+      "Day Job",
+    ],
   );
   assert.equal(rootSpace("/admin/personal"), "Personal");
   assert.equal(adminNavigation("/personal").tab, "home");
@@ -36,8 +43,8 @@ test("weekday transitions use exact Singapore boundaries and Overview outside th
     ["07:59", "Overview"],
     ["08:00", "Overview"],
     ["08:59", "Overview"],
-    ["09:00", "Day Job"],
-    ["17:59", "Day Job"],
+    ["09:00", "Overview"],
+    ["17:59", "Overview"],
     ["18:00", "Overview"],
     ["19:00", "Network Marketing"],
     ["21:59", "Network Marketing"],
@@ -50,7 +57,7 @@ test("weekend AI block and UTC day crossover are independent of device timezone"
   assert.equal(at("2026-10-24T09:00:00").space, "AI Business");
   assert.equal(at("2026-10-25T17:59:00").space, "AI Business");
   assert.equal(at("2026-10-25T18:00:00").space, "Overview");
-  assert.equal(focusAt(new Date("2026-10-26T01:00:00Z")).space, "Day Job");
+  assert.equal(focusAt(new Date("2026-10-26T01:00:00Z")).space, "Overview");
 });
 test("manual block keys expire at the next boundary and midnight", () => {
   const start = at("2026-10-26T09:00:00");
@@ -186,4 +193,23 @@ test("Personal timetable choices remain explicit and retain schedule settings", 
     "/admin/personal",
   );
   assert.equal(focusPath("Personal"), "/admin/personal");
+});
+test("ordered priorities preserve calendar access without routing Home to work", () => {
+  assert.deepEqual(
+    adminWorkstreams.slice(1).map((w) => w.path),
+    [
+      "/admin/personal",
+      "/admin/marketing",
+      "/admin/ai-business",
+      "/admin/network-marketing",
+    ],
+  );
+  assert.equal(focusPath("Marketing"), "/admin/marketing");
+  assert.equal(
+    normalizeFocusSettings({
+      ...DEFAULT_FOCUS,
+      blocks: [{ space: "Day Job", days: "weekdays", start: 540, end: 1080 }],
+    }).blocks[0].space,
+    "Overview",
+  );
 });

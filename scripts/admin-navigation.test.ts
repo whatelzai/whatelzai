@@ -46,7 +46,6 @@ test("existing tools stay under their parent venture and Today stays reachable u
   for (const path of [
     "/ai-business/profile",
     "/design-system",
-    "/blog/new",
     "/testimonials/templates/new",
     "/site-dashboard",
     "/events/example",
@@ -63,4 +62,13 @@ test("existing tools stay under their parent venture and Today stays reachable u
     tab: "home",
     workstream: "Overview",
   });
+});
+test("Marketing owns the studio and publishing routes", () => {
+  for (const path of [
+    "/marketing",
+    "/admin/blog/new",
+    "/newsletter",
+    "/personal/reels",
+  ])
+    assert.equal(adminNavigation(path).workstream, "Marketing");
 });

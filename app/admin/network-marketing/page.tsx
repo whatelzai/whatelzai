@@ -5,7 +5,7 @@ import {
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AdminArea } from "@/components/admin/AdminArea";
-export const metadata: Metadata = { title: "Network Marketing — Admin" };
+export const metadata: Metadata = { title: "NM Business — Admin" };
 const links = [
   {
     href: "/admin/network-marketing/goals",
@@ -61,7 +61,7 @@ const links = [
 export default function NetworkMarketingPage() {
   return (
     <AdminArea
-      title="Network Marketing"
+      title="NM Business"
       description="People, conversations and the next follow-up."
       intro={
         <Suspense fallback={<WorkspaceFocusLoading />}>

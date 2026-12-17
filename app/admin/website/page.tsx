@@ -15,21 +15,12 @@ const STATIC_ROUTES = [
 ];
 
 export default async function WebsitePage() {
-  const [{ data: hackathons }, { data: careers }, { data: posts }] =
-    await Promise.all([
-      supabaseAdmin
-        .from("hackathons")
-        .select("id, slug, name, published")
-        .order("date", { ascending: false }),
-      supabaseAdmin
-        .from("career")
-        .select("id, slug, company, role, published")
-        .order("start_date", { ascending: false }),
-      supabaseAdmin
-        .from("blog_posts")
-        .select("id, slug, title, status")
-        .order("published_at", { ascending: false, nullsFirst: false }),
-    ]);
+  const [{ data: posts }] = await Promise.all([
+    supabaseAdmin
+      .from("blog_posts")
+      .select("id, slug, title, status")
+      .order("published_at", { ascending: false, nullsFirst: false }),
+  ]);
 
   return (
     <div className="max-w-4xl space-y-10">
@@ -69,132 +60,6 @@ export default async function WebsitePage() {
               </a>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* Hackathons */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
-            Hackathons{" "}
-            <span className="normal-case">({(hackathons ?? []).length})</span>
-          </p>
-          <Link
-            href={adminUrl("/admin/hackathons")}
-            className="font-mono text-xs text-zinc-400 hover:text-zinc-900"
-          >
-            Manage →
-          </Link>
-        </div>
-        <div className="border border-zinc-200 rounded divide-y divide-zinc-100">
-          {(hackathons ?? []).length === 0 ? (
-            <p className="px-4 py-4 text-sm text-zinc-400">
-              No hackathons yet.
-            </p>
-          ) : (
-            (hackathons ?? []).map((h) => (
-              <div
-                key={h.id}
-                className="flex items-center justify-between px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-zinc-900 truncate">
-                      {h.name}
-                    </p>
-                    <span
-                      className={`shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded ${
-                        h.published
-                          ? "bg-zinc-900 text-white"
-                          : "bg-zinc-100 text-zinc-500"
-                      }`}
-                    >
-                      {h.published ? "live" : "draft"}
-                    </span>
-                  </div>
-                  <p className="font-mono text-xs text-zinc-400">
-                    /hackathons/{h.slug}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3 ml-4 shrink-0">
-                  {h.published && (
-                    <a
-                      href={adminUrl(`/admin/preview/hackathons/${h.slug}`)}
-                      rel="noopener noreferrer"
-                      className="font-mono text-xs text-zinc-400 hover:text-zinc-900"
-                    >
-                      View ↗
-                    </a>
-                  )}
-                  <Link
-                    href={adminUrl(`/admin/hackathons/${h.id}`)}
-                    className="font-mono text-xs text-zinc-400 hover:text-zinc-900"
-                  >
-                    Edit →
-                  </Link>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-
-      {/* Career */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
-            Career{" "}
-            <span className="normal-case">({(careers ?? []).length})</span>
-          </p>
-          <Link
-            href={adminUrl("/admin/career")}
-            className="font-mono text-xs text-zinc-400 hover:text-zinc-900"
-          >
-            Manage →
-          </Link>
-        </div>
-        <div className="border border-zinc-200 rounded divide-y divide-zinc-100">
-          {(careers ?? []).length === 0 ? (
-            <p className="px-4 py-4 text-sm text-zinc-400">
-              No career entries yet.
-            </p>
-          ) : (
-            (careers ?? []).map((c) => (
-              <div
-                key={c.id}
-                className="flex items-center justify-between px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-zinc-900 truncate">
-                      {c.company} — {c.role}
-                    </p>
-                    <span
-                      className={`shrink-0 font-mono text-[10px] px-1.5 py-0.5 rounded ${
-                        c.published
-                          ? "bg-zinc-900 text-white"
-                          : "bg-zinc-100 text-zinc-500"
-                      }`}
-                    >
-                      {c.published ? "live" : "draft"}
-                    </span>
-                  </div>
-                  <p className="font-mono text-xs text-zinc-400">
-                    /career/{c.slug}
-                  </p>
-                </div>
-                {c.published && (
-                  <a
-                    href={adminUrl(`/admin/preview/career/${c.slug}`)}
-                    rel="noopener noreferrer"
-                    className="font-mono text-xs text-zinc-400 hover:text-zinc-900 ml-4 shrink-0"
-                  >
-                    View ↗
-                  </a>
-                )}
-              </div>
-            ))
-          )}
         </div>
       </section>
 
