@@ -85,7 +85,7 @@ export default async function Marketing() {
             ["Xiaohongshu", "2706663089", "", "新加坡 AI 小哥"],
             ["YouTube", "@whatelzai", "https://www.youtube.com/@whatelzai", ""],
             ["Medium", "@whatelz.ai", "https://medium.com/@whatelz.ai", ""],
-            ["X", "@Elz0202", "https://x.com/Elz0202", ""],
+            ["X", "@whatelz_ai", "https://x.com/whatelz_ai", ""],
           ].map(([platform, name, url, note]) => (
             <li key={platform + name} className="py-3 sm:flex sm:gap-4">
               <strong className="block sm:w-32">{platform}</strong>
@@ -100,7 +100,7 @@ export default async function Marketing() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm">Previous X account · @whatelz_ai · Reference only</p>
+        <p className="mt-2 text-sm">Previous X account · @whatelz_ai2 · Reference only</p>
       </section>
       <section>
         <h2 className="mb-2 text-xl font-semibold">Google Drive</h2>
