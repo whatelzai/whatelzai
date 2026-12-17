@@ -128,6 +128,7 @@ export function adminParent(pathname: string): string {
       "/network-marketing",
       "/day-job",
       "/personal",
+      "/marketing",
       "/settings",
       "/today",
     ].includes(p)

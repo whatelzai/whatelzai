@@ -62,4 +62,6 @@ test("Back resolves deterministic Admin parents without consulting referrer or a
     "/admin/network-marketing/app/leads",
   );
   assert.equal(adminParent("/day-job"), "/admin");
+  assert.equal(adminParent("/marketing"), "/admin");
+  assert.equal(adminParent("/admin/marketing"), "/admin");
 });
