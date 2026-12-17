@@ -11,7 +11,7 @@ export const laneLabels = {
   personal: "Personal",
   "day-job": "AsiaVerify",
   "ai-business": "AI business",
-  "network-marketing": "Network Marketing",
+  "network-marketing": "NM Business",
 };
 export const statuses = [
   "proposed",

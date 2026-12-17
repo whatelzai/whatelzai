@@ -1,7 +1,7 @@
 "use client";
 import { useAdminPreferences } from "./AdminPreferences";
 import { useState } from "react";
-import { adminWorkstreams } from "@/lib/admin-navigation";
+import { adminWorkstreams, pillarLabel } from "@/lib/admin-navigation";
 import {
   DEFAULT_FOCUS,
   minuteInput,
@@ -58,7 +58,7 @@ export function FocusSettingsCard() {
       </div>
       <p className="mt-2 text-xs text-zinc-500">
         {focus.block
-          ? `${t("Scheduled now")}: ${t(focus.block.space)}`
+          ? `${t("Scheduled now")}: ${t(pillarLabel(focus.block.space))}`
           : t("Checking schedule…")}
       </p>
       {focus.pushSync === "error" && (
@@ -95,7 +95,7 @@ export function FocusSettingsCard() {
                     {t("–")}
                     {block.end === 1440 ? "24:00" : minuteInput(block.end)}
                   </dt>
-                  <dd className="font-medium">{t(block.space)}</dd>
+                  <dd className="font-medium">{t(pillarLabel(block.space))}</dd>
                 </div>
               ))}
             </dl>
@@ -185,7 +185,7 @@ export function FocusSettingsCard() {
                     >
                       {adminWorkstreams.map((item) => (
                         <option key={item.label} value={item.label}>
-                          {t(item.label)}
+                          {t(pillarLabel(item.label))}
                         </option>
                       ))}
                     </select>

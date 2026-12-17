@@ -15,7 +15,7 @@ export type AdminCalendarEvent = {
 export type CalendarView = "day" | "week" | "month" | "quarter" | "year";
 export const calendarLanes = [
   { id: "ai-business", label: "AI Business" },
-  { id: "network-marketing", label: "Network Marketing" },
+  { id: "network-marketing", label: "NM Business" },
   { id: "day-job", label: "Day Job" },
 ] as const;
 export function validDay(day: string) {

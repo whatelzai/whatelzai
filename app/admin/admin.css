@@ -3465,3 +3465,18 @@ html:has(.admin-shell[data-admin-size="larger"]) {
     transform: none;
   }
 }
+
+[data-lane="marketing"] {
+  --shortcut-bg: #ffe4da;
+  --shortcut-ink: #962f14;
+}
+.admin-ledger .workspace-icon-grid.horizon-workspaces {
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  margin: 0 0 24px;
+}
+@media(max-width:620px){
+  .admin-ledger .workspace-icon-grid.horizon-workspaces {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .horizon-workspaces .workspace-shortcut {background:color-mix(in srgb,currentColor 4%,transparent)}
+}

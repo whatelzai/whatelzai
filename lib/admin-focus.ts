@@ -20,7 +20,7 @@ export const DEFAULT_FOCUS: FocusSettings = {
   override: "block",
   blocks: [
     { days: "weekdays", start: 480, end: 540, space: "Overview" },
-    { days: "weekdays", start: 540, end: 1080, space: "Day Job" },
+    { days: "weekdays", start: 540, end: 1080, space: "Overview" },
     { days: "weekdays", start: 1080, end: 1140, space: "Overview" },
     { days: "weekdays", start: 1140, end: 1320, space: "Network Marketing" },
     { days: "weekends", start: 540, end: 1080, space: "AI Business" },
@@ -28,7 +28,12 @@ export const DEFAULT_FOCUS: FocusSettings = {
 };
 // Saved schedules support all four epics, including Personal.
 export function normalizeFocusSettings(settings: FocusSettings): FocusSettings {
-  return settings;
+  return {
+    ...settings,
+    blocks: settings.blocks.map((b) =>
+      b.space === "Day Job" ? { ...b, space: "Overview" as const } : b,
+    ),
+  };
 }
 export const focusPath = (space: FocusSpace) =>
   adminFocusSpaces.find((item) => item.label === space)!.path;
@@ -92,7 +97,9 @@ export function focusAt(now: Date, config: FocusSettings = DEFAULT_FOCUS) {
       ? "weekends"
       : "weekdays";
   const minute = Number(parts.hour) * 60 + Number(parts.minute);
-  const blocks = config.blocks.filter((block) => block.days === days);
+  const blocks = normalizeFocusSettings(config).blocks.filter(
+    (block) => block.days === days,
+  );
   const block = blocks.find(
     (block) => minute >= block.start && minute < block.end,
   );

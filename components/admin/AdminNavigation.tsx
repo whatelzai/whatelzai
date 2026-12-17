@@ -17,16 +17,23 @@ import {
   ChevronDown,
   House,
   Network,
+  Megaphone,
   MessageCircle,
   BriefcaseBusiness,
   UserRound,
 } from "lucide-react";
 import { NotificationsBell } from "./NotificationsBell";
 import { adminUrl } from "@/lib/admin-url";
-import { adminNavigation, adminWorkstreams } from "@/lib/admin-navigation";
+import {
+  adminNavigation,
+  adminWorkstreams,
+  calendarWorkstreams,
+  pillarLabel,
+} from "@/lib/admin-navigation";
 
 const workspaceIcons = {
   Overview: House,
+  Marketing: Megaphone,
   Personal: UserRound,
   "AI Business": Bot,
   "Network Marketing": Network,
@@ -151,7 +158,7 @@ export function AdminNavigation() {
                 className="admin-space-switcher group relative shrink-0"
               >
                 <summary
-                  aria-label={`Choose area: ${t(activeLabel)}`}
+                  aria-label={`Choose area: ${t(pillarLabel(activeLabel))}`}
                   onKeyDown={(event) => {
                     if (event.key === "ArrowDown" && switcher.current) {
                       event.preventDefault();
@@ -164,7 +171,7 @@ export function AdminNavigation() {
                   className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-full px-4 text-sm font-medium text-zinc-950 transition focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
                 >
                   <ActiveIcon size={19} aria-hidden="true" />
-                  {t(activeLabel)}
+                  {t(pillarLabel(activeLabel))}
                   <ChevronDown
                     size={16}
                     aria-hidden="true"
@@ -175,35 +182,39 @@ export function AdminNavigation() {
                   aria-label="Admin workstreams"
                   className="absolute right-0 top-full z-50 mt-2 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-950 shadow-xl shadow-zinc-950/10"
                 >
-                  {adminWorkstreams.map((item) => {
-                    const active = current.workstream === item.label;
-                    const Icon = workspaceIcons[item.label];
-                    return (
-                      <Link
-                        key={item.path}
-                        href={adminUrl(
-                          isCalendar
-                            ? calendarWorkspaceHref(item.path)
-                            : item.path,
-                        )}
-                        scroll={isCalendar ? false : undefined}
-                        aria-current={active ? "location" : undefined}
-                        onClick={() => {
-                          if (switcher.current) {
-                            switcher.current.open = false;
-                            switcher.current.querySelector("summary")?.focus();
-                          }
-                        }}
-                        className={`flex min-h-12 items-center justify-between gap-4 rounded-xl px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${active ? "bg-zinc-100" : "hover:bg-zinc-100"}`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon size={18} aria-hidden="true" />
-                          {t(item.label)}
-                        </span>
-                        {active && <Check size={16} aria-hidden="true" />}
-                      </Link>
-                    );
-                  })}
+                  {(isCalendar ? calendarWorkstreams : adminWorkstreams).map(
+                    (item) => {
+                      const active = current.workstream === item.label;
+                      const Icon = workspaceIcons[item.label];
+                      return (
+                        <Link
+                          key={item.path}
+                          href={adminUrl(
+                            isCalendar
+                              ? calendarWorkspaceHref(item.path)
+                              : item.path,
+                          )}
+                          scroll={isCalendar ? false : undefined}
+                          aria-current={active ? "location" : undefined}
+                          onClick={() => {
+                            if (switcher.current) {
+                              switcher.current.open = false;
+                              switcher.current
+                                .querySelector("summary")
+                                ?.focus();
+                            }
+                          }}
+                          className={`flex min-h-12 items-center justify-between gap-4 rounded-xl px-3 text-sm font-medium transition focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${active ? "bg-zinc-100" : "hover:bg-zinc-100"}`}
+                        >
+                          <span className="flex items-center gap-3">
+                            <Icon size={18} aria-hidden="true" />
+                            {t(pillarLabel(item.label))}
+                          </span>
+                          {active && <Check size={16} aria-hidden="true" />}
+                        </Link>
+                      );
+                    },
+                  )}
                   <Link
                     href={adminUrl("/admin/calendar")}
                     className="flex min-h-11 items-center gap-3 px-3 text-sm"

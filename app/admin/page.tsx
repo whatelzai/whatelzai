@@ -26,10 +26,10 @@ export default async function OverviewPage() {
       <h1 className="sr-only">
         <AdminText text="Home" />
       </h1>
+      <WorkspaceShortcuts />
       <Suspense fallback={<WorkspaceFocusLoading />}>
         <WorkspaceFocus />
       </Suspense>
-      <WorkspaceShortcuts />
       <div className="overview-week-layout">
         <aside className="rhythm-section">
           <h2>

@@ -1,12 +1,20 @@
 export const adminWorkstreams = [
   { label: "Overview", path: "/admin" },
   { label: "Personal", path: "/admin/personal" },
+  { label: "Marketing", path: "/admin/marketing" },
   { label: "AI Business", path: "/admin/ai-business" },
   { label: "Network Marketing", path: "/admin/network-marketing" },
-  { label: "Day Job", path: "/admin/day-job" },
 ] as const;
 
-export const adminFocusSpaces = adminWorkstreams;
+export const adminFocusSpaces = [
+  ...adminWorkstreams,
+  { label: "Day Job", path: "/admin/day-job" },
+] as const;
+export const calendarWorkstreams = adminFocusSpaces.filter(
+  (w) => w.label !== "Marketing",
+);
+export const pillarLabel = (name: string) =>
+  name === "Network Marketing" ? "NM Business" : name;
 
 export function cleanAdminPath(pathname: string) {
   return pathname.replace(/^\/admin(?=\/|$)/, "") || "/";
@@ -16,6 +24,12 @@ const within = (path: string, root: string) =>
 
 export function adminNavigation(pathname: string) {
   const path = cleanAdminPath(pathname);
+  if (
+    ["/marketing", "/blog", "/newsletter", "/personal/reels"].some((root) =>
+      within(path, root),
+    )
+  )
+    return { tab: "home" as const, workstream: "Marketing" };
   if (within(path, "/personal") || within(path, "/rhythm"))
     return { tab: "home" as const, workstream: "Personal" };
   if (within(path, "/chat")) return { tab: "chat" as const, workstream: null };

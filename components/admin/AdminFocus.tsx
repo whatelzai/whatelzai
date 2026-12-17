@@ -12,7 +12,11 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { adminUrl } from "@/lib/admin-url";
-import { adminFocusSpaces, cleanAdminPath } from "@/lib/admin-navigation";
+import {
+  adminFocusSpaces,
+  cleanAdminPath,
+  pillarLabel,
+} from "@/lib/admin-navigation";
 import {
   DEFAULT_FOCUS,
   normalizeFocusSettings,
@@ -369,7 +373,10 @@ export function AdminFocusProvider({
           role="status"
           className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 text-sm shadow-lg lg:bottom-5"
         >
-          <p>It’s time for {pending.space}. Your current page is kept open.</p>
+          <p>
+            It’s time for {pillarLabel(pending.space)}. Your current page is
+            kept open.
+          </p>
           <button
             type="button"
             onClick={follow}

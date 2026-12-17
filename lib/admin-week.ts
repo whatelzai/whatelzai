@@ -5,7 +5,7 @@ export const workLanes = [
   { lane: "ai-business", label: "AI Business", path: "/admin/ai-business" },
   {
     lane: "network-marketing",
-    label: "Network Marketing",
+    label: "NM Business",
     path: "/admin/network-marketing",
   },
   { lane: "day-job", label: "Day Job", path: "/admin/day-job" },

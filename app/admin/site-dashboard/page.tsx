@@ -34,8 +34,6 @@ export default async function DashboardPage() {
 
   const [
     { count: blogCount },
-    { count: hackCount },
-    { count: careerCount },
     { count: visitorCount },
     { count: chatCount },
     { data: recentVisitors },
@@ -45,14 +43,6 @@ export default async function DashboardPage() {
       .from("blog_posts")
       .select("*", { count: "exact", head: true })
       .eq("status", "published"),
-    supabaseAdmin
-      .from("hackathons")
-      .select("*", { count: "exact", head: true })
-      .eq("published", true),
-    supabaseAdmin
-      .from("career")
-      .select("*", { count: "exact", head: true })
-      .eq("published", true),
     supabaseAdmin.from("visitors").select("*", { count: "exact", head: true }),
     supabaseAdmin.from("chat_logs").select("*", { count: "exact", head: true }),
     supabaseAdmin
@@ -69,8 +59,6 @@ export default async function DashboardPage() {
 
   const stats = [
     { label: "Blog posts", value: blogCount ?? 0, href: "/admin/blog" },
-    { label: "Hackathons", value: hackCount ?? 0, href: "/admin/hackathons" },
-    { label: "Career", value: careerCount ?? 0, href: "/admin/career" },
     { label: "Visitors", value: visitorCount ?? 0, href: null },
     { label: "Chat asked", value: chatCount ?? 0, href: null },
   ];
