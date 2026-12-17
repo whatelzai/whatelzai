@@ -35,7 +35,7 @@ function storageUnavailable(): never {
 }
 
 // First owner upload provisions storage. A read never creates a bucket.
-async function privateBucket(owner: string, provision: boolean) {
+export async function privateBucket(owner: string, provision: boolean) {
   if (!owner || owner !== process.env.WHATELZ_OWNER_USER_ID)
     throw Error("Owner access required.");
   const storage = supabaseAdmin.storage;

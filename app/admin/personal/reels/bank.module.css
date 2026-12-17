@@ -1,17 +1,44 @@
-.bank {
+.shell {
   max-width: 980px;
   margin: auto;
-  padding: 12px;
   color: var(--admin-text, inherit);
 }
-.bank small {
-  letter-spacing: 0.14em;
-  font-weight: 650;
+.title,
+.title > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.bank h1 {
-  font-size: clamp(30px, 5vw, 46px);
-  letter-spacing: -0.045em;
-  margin: 6px 0;
+.title {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.title h1 {
+  margin-block: 8px 14px;
+}
+.title button {
+  border-bottom: 2px solid transparent;
+  padding: 10px 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.title button:hover,
+.title button[aria-pressed="true"] {
+  border-bottom-color: currentColor;
+}
+.title button[aria-pressed="true"] {
+  font-weight: 600;
+}
+@media (max-width: 480px) {
+  .title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .title h1 {
+    margin-bottom: 0;
+  }
 }
 .bank p {
   opacity: 0.78;
@@ -129,8 +156,5 @@
   }
   .row {
     gap: 4px;
-  }
-  .bank {
-    padding: 4px;
   }
 }

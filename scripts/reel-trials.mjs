@@ -149,7 +149,10 @@ export async function run(
       entries.every((e) => e.account === account),
       "Account changed.",
     );
-    const profile = await meta(account + "?fields=id,username");
+    const fields = options.publish
+      ? "id,username,followers_count"
+      : "id,username";
+    const profile = await meta(account + "?fields=" + fields);
     check(
       profile.id === account && profile.username?.toLowerCase() === "elz.ming",
       "Destination mismatch. Expected @elz.ming.",
@@ -187,6 +190,17 @@ export async function run(
       ? active.find((r) => r.id === e.id)
       : active.find((r) => !entries.some((e) => e.id === r.id));
     if (!r) return { mode: e ? "approval-paused" : "idle" };
+    // Legacy approvals authorize Trials only. Recheck on every invocation,
+    // including the one that publishes an already prepared container.
+    check(
+      Number.isSafeInteger(profile.followers_count) &&
+        profile.followers_count >= 0,
+      "Cannot verify follower count. Posting paused.",
+    );
+    check(
+      profile.followers_count >= 200,
+      "Trial Reels need at least 200 followers under your policy. Pause this queue and approve regular Reels in the WhatELZ Reel Bank.",
+    );
     const asset = identity(r);
     if (!e) {
       check(
