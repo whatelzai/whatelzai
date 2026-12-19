@@ -87,5 +87,7 @@ const chinese: Record<string, string> = {
     "宝贝档案和已保存的会前会／会后会默认对团队可见，除非设为隐藏。聊天内容保持私密。登录不会自动关联团队身份。",
 };
 export function memberText(language: MemberLanguage, text: string) {
-  return language === "zh" ? (chinese[text] ?? text) : text;
+  return language === "zh" && Object.hasOwn(chinese, text)
+    ? chinese[text]
+    : text;
 }
