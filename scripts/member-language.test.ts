@@ -100,3 +100,10 @@ test("language action gates identity, rejects invalid input and writes only a bo
     ]),
   );
 });
+
+test("member labels matching inherited keys remain plain text", () => {
+  for (const label of ["constructor", "toString", "__proto__"]) {
+    assert.equal(language.memberText("zh", label), label);
+    assert.equal(language.memberText("en", label), label);
+  }
+});
