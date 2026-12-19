@@ -27,3 +27,8 @@ test("interface translations preserve source content and canonical scheduling va
   );
   assert.equal(DEFAULT_PREFERENCES.theme, "light");
 });
+
+test("untranslated labels matching inherited object keys stay readable", () => {
+  for (const label of ["constructor", "toString", "__proto__"])
+    assert.equal(translate(label, "zh"), label);
+});
