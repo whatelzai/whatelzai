@@ -414,4 +414,4 @@ export const chinese: Record<string, string> = {
 export const translate = (
   text: string,
   language: AdminPreferences["language"],
-) => (language === "zh" ? (chinese[text] ?? text) : text);
+) => (language === "zh" && Object.hasOwn(chinese, text) ? chinese[text] : text);
