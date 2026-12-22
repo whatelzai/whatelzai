@@ -4,13 +4,13 @@ import {
   nextCommunitySessions,
 } from "../lib/public-events/community";
 const sessions = communitySessions(Date.parse("2026-12-17T00:00:00+08:00"));
-assert.equal(new Set(sessions.map((e) => e.date)).size, 33);
+assert.equal(new Set(sessions.map((e) => e.date)).size, 31);
 assert.deepEqual(
   ["running", "training", "books"].map(
     (key) =>
       sessions.filter((e) => e.key === key && e.date.startsWith("2027")).length,
   ),
-  [13, 11, 8],
+  [13, 11, 7],
 );
 for (const e of sessions) {
   assert.equal(
@@ -35,16 +35,16 @@ assert.equal(
   communitySessions(Date.parse("2027-01-07T21:30:00+08:00")).filter(
     (e) => e.past,
   ).length,
-  4,
+  2,
 );
 const next = (time: string) =>
   nextCommunitySessions(Date.parse(time + "+08:00"));
 assert.deepEqual(
   next("2026-12-17T00:00").map((e) => [e.date, e.price]),
   [
-    ["2026-12-29", "Fee to be confirmed"],
-    ["2027-01-02", "Free"],
+    ["2027-01-05", "Fee to be confirmed"],
     ["2027-01-07", "S$20"],
+    ["2027-01-09", "Free"],
   ],
 );
 for (const session of sessions) {

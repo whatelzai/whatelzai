@@ -12,7 +12,6 @@ const series = [
     end: "2100",
     note: "Join us for a community run. Route and distance to follow.",
     dates: [
-      "2026-12-29",
       "2027-01-05",
       "2027-01-12",
       "2027-01-19",
@@ -65,7 +64,6 @@ const series = [
     end: "1000",
     note: "Bring a book and a snack for a morning reading picnic in the park.",
     dates: [
-      "2027-01-02",
       "2027-01-09",
       "2027-01-30",
       "2027-02-13",
