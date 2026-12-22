@@ -584,7 +584,7 @@
 .local-session:target {
   outline: 3px solid var(--accent);
 }
-[data-activity="badminton"] {
+[data-activity="running"] {
   --session: #bde5cd;
 }
 [data-activity="training"] {

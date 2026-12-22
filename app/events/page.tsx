@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Singapore events | WhatELZ AI",
   description:
-    "Find badminton games, hands-on AI training, reading picnics and workshops in Singapore.",
+    "Find community runs, hands-on AI training, reading picnics and workshops in Singapore.",
   alternates: { canonical: "https://whatelz.ai/events" },
 };
 export default async function Page({
@@ -38,8 +38,8 @@ export default async function Page({
         <div>
           <h1>Singapore events</h1>
           <p>
-            Tuesday badminton, Thursday AI training and Saturday reading
-            picnics. All times are Singapore time.
+            Tuesday Run, Thursday AI training and Saturday Picnic Reading. All
+            times are Singapore time.
           </p>
         </div>
         <Link href="/events?view=list#previous-sessions" className="text-link">
