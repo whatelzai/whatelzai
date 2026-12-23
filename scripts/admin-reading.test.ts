@@ -49,3 +49,16 @@ test("sprint focus uses only explicit accepted open due work in the selected lan
   assert.equal(selectedSprint(tasks, "2026-10-24", "day-job")[0].id, "other");
   assert.equal(tasks.length, 10);
 });
+
+test("briefs recognise indented headings outside code blocks", () => {
+  for (const indent of [" ", "  ", "   "]) {
+    const notes = "Intro\n\n    ### Code\n\n~~~md\n  ### Example\n~~~";
+    assert.deepEqual(
+      readingSections(notes + "\n\n" + indent + "### Next action\nCall back"),
+      [
+        { title: "", body: notes },
+        { title: "Next action", body: "Call back" },
+      ],
+    );
+  }
+});
