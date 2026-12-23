@@ -83,3 +83,24 @@ test("invalid titles and known/unknown outcomes do not trigger a second provider
     assert.equal(result.title, "");
   }
 });
+
+test("title excerpts drop split emoji and keep complete pairs at the limit", async () => {
+  for (const space of [1, 2]) {
+    const user = "a".repeat(1600 - space);
+    const assistant = "b".repeat(800 - space);
+    let input: unknown;
+    await generateTitle(
+      "fixture",
+      { user: user + "😀!", assistant: assistant + "😀!" },
+      async (_url, init) => {
+        input = JSON.parse(JSON.parse(String(init?.body)).input[0].content);
+        return new Response(null, { status: 400 });
+      },
+    );
+    const suffix = space === 2 ? "😀" : "";
+    assert.deepEqual(input, {
+      first_user_message: user + suffix,
+      first_assistant_reply: assistant + suffix,
+    });
+  }
+});
