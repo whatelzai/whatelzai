@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { usageCost } from "./model";
 export const TITLE_MODEL = "gpt-6-luna";
+function titleExcerpt(text: string, limit: number) {
+  // Drop a trailing high surrogate when the UTF-16 limit splits a pair.
+  return text.slice(0, limit).replace(/[\uD800-\uDBFF]$/, "");
+}
+
 export function cleanTitle(value: string) {
   const title = value
     .trim()
@@ -50,8 +55,8 @@ export async function generateTitle(
           {
             role: "user",
             content: JSON.stringify({
-              first_user_message: exchange.user.slice(0, 1600),
-              first_assistant_reply: exchange.assistant.slice(0, 800),
+              first_user_message: titleExcerpt(exchange.user, 1600),
+              first_assistant_reply: titleExcerpt(exchange.assistant, 800),
             }),
           },
         ],
