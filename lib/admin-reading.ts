@@ -22,7 +22,7 @@ export function readingSections(body: string) {
         fence = null;
     }
     const heading =
-      !fence && !marker ? line.match(/^###\s+(.+?)(?:\s+#+)?\s*$/) : null;
+      !fence && !marker ? line.match(/^ {0,3}###\s+(.+?)(?:\s+#+)?\s*$/) : null;
     if (heading) {
       flush();
       title = heading[1];
