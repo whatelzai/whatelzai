@@ -155,3 +155,34 @@ test("large group context retains six people and current facts inside the reques
   assert.equal(result.people[5].currentHqh.intake.objective, "Meet people");
   assert.match(result.contextCoverage, /shortened/);
 });
+
+test("follow-up coverage counts only text that fits the UTF-8 budget", () => {
+  const note = {
+    id: "one",
+    title: "Note",
+    kind: "HHH",
+    status: "draft",
+    occurred_on: "2026-12-01",
+    observations: "中😀\uFFFD",
+    reflections: "",
+    next_steps: "",
+  };
+  for (let limit = 1; limit <= 10; limit++) {
+    const { notes, coverage } = boundedFollowupNotes([note], limit);
+    const expected =
+      limit < 3
+        ? ""
+        : limit < 7
+          ? "中"
+          : limit < 10
+            ? "中😀"
+            : note.observations;
+    assert.equal(notes[0].body, expected);
+    assert.equal(notes[0].truncated, limit < 10);
+    assert.ok(
+      coverage.includes(
+        "Non-empty note bodies included: " + (expected ? 1 : 0),
+      ),
+    );
+  }
+});
