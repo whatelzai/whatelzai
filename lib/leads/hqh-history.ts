@@ -20,11 +20,11 @@ export function boundedFollowupNotes(rows: FollowupNote[], budget: number) {
     const full = [row.observations, row.reflections, row.next_steps]
       .filter(Boolean)
       .join("\n\n");
-    const bytes = Buffer.from(full),
-      body = bytes
-        .subarray(0, remaining)
-        .toString("utf8")
-        .replace(/\uFFFD$/, "");
+    const bytes = Buffer.from(full);
+    // Back up to a UTF-8 boundary before decoding a partial note.
+    let end = Math.min(remaining, bytes.length);
+    while (end > 0 && end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+    const body = bytes.toString("utf8", 0, end);
     notes.push({
       id: row.id,
       title: row.title,
@@ -35,10 +35,11 @@ export function boundedFollowupNotes(rows: FollowupNote[], budget: number) {
       body,
       truncated: bytes.length > remaining,
     });
-    remaining -= Buffer.byteLength(body);
+    remaining -= end;
   }
+  const included = notes.filter((note) => note.body.length > 0).length;
   return {
     notes,
-    coverage: `Latest ${rows.length} permitted linked HQH/HHH records examined; HHH reflections prioritised. ${notes.length} note bodies included within ${budget} bytes. ${notes.length < rows.length || notes.some((x) => x.truncated) ? "Some history omitted or truncated; do not claim the entire history was read." : "Included bodies are complete."}`,
+    coverage: `Latest ${rows.length} permitted linked HQH/HHH records examined; HHH reflections prioritised. Non-empty note bodies included: ${included} (byte limit ${budget}). ${notes.length < rows.length || notes.some((x) => x.truncated) ? "Some history omitted or truncated; do not claim the entire history was read." : "Included bodies are complete."}`,
   };
 }
