@@ -223,3 +223,24 @@ test("leaving browser does not cancel settlement; errors and truncated transport
   );
   await failure.finished;
 });
+
+test("SSE accepts CR, LF and CRLF across byte boundaries", async () => {
+  for (const ending of ["\r", "\n", "\r\n"]) {
+    const stream = [
+      'data: {"text":',
+      'data: "你好"}',
+      "",
+      "data: 2",
+      "",
+      "data: [DONE]",
+      "",
+      "",
+    ].join(ending);
+    for (const size of [1, 2, 7, 128]) {
+      const events = [];
+      for await (const event of readSse(bytes(stream, size)))
+        events.push(event);
+      assert.deepEqual(events, [{ text: "你好" }, 2]);
+    }
+  }
+});

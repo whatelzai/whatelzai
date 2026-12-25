@@ -1,16 +1,27 @@
 // Both transports decode incrementally: network chunks need not align with lines,
 // JSON objects, SSE events, or UTF-8 characters.
-export async function* readLines(body: ReadableStream<Uint8Array>) {
+export async function* readLines(
+  body: ReadableStream<Uint8Array>,
+  format: "ndjson" | "sse" = "ndjson",
+) {
   const reader = body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let buffer = "";
   let ended = false;
+  let previousCR = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      buffer += done
+      let chunk = done
         ? decoder.decode()
         : decoder.decode(value, { stream: true });
+      if (format === "sse" && chunk) {
+        // SSE accepts CR alone. A following LF may arrive in the next chunk.
+        if (previousCR && chunk.startsWith("\n")) chunk = chunk.slice(1);
+        previousCR = chunk.endsWith("\r");
+        chunk = chunk.replace(/\r\n?/g, "\n");
+      }
+      buffer += chunk;
       let newline: number;
       while ((newline = buffer.indexOf("\n")) >= 0) {
         if (newline > 1_000_000) throw Error("Reply stream is too large.");
@@ -32,7 +43,7 @@ export async function* readLines(body: ReadableStream<Uint8Array>) {
 
 export async function* readSse(body: ReadableStream<Uint8Array>) {
   let data = "";
-  for await (const line of readLines(body)) {
+  for await (const line of readLines(body, "sse")) {
     if (line === "") {
       if (data && data.trim() !== "[DONE]") yield JSON.parse(data);
       data = "";
