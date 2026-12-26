@@ -38,8 +38,8 @@ export default async function Page({
         <div>
           <h1>Singapore events</h1>
           <p>
-            Tuesday Run, Thursday AI training and Saturday Picnic Reading. All
-            times are Singapore time.
+            Tuesday Night Run, Thursday AI Sessions and Saturday Picnic Reading.
+            All times are Singapore time.
           </p>
         </div>
         <Link href="/events?view=list#previous-sessions" className="text-link">

@@ -1,4 +1,5 @@
 import "server-only";
+import { communityById } from "./community";
 import { cache } from "react";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
 import { projectEvent, type CatalogRow, type CatalogEvent } from "./catalog";
@@ -75,6 +76,19 @@ export const loadPublicEvents = cache(async (): Promise<CatalogEvent[]> => {
         o.amount === e.priceMinor &&
         Date.parse(o.closes_at) > publicEventNow(),
     );
+    const session = communityById(e.id, publicEventNow());
+    if (session) {
+      if (
+        offer &&
+        !e.cancelled &&
+        e.key === session.id &&
+        session.amount === offer.amount &&
+        e.date === session.date &&
+        Date.parse(session.startsAt) > publicEventNow()
+      )
+        e.registrationUrl = session.path;
+      continue;
+    }
     const price = (source.data as CatalogRow[]).find(
       (row) => row.id === e.recordId,
     )?.metadata.stripe_price_id;

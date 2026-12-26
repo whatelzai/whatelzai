@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { loadPublicEvents } from "@/lib/public-events/catalog-server";
-import { nextWeeklyEvent } from "@/lib/public-events/catalog";
+import { nextCommunitySessions } from "@/lib/public-events/community";
+
 export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
-    const next = nextWeeklyEvent(await loadPublicEvents());
+    const next = nextCommunitySessions(Date.now())[0];
     return NextResponse.redirect(new URL(next?.path || "/events", req.url), {
       status: 307,
       headers: { "Cache-Control": "no-store, max-age=0" },

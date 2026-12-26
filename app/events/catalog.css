@@ -552,7 +552,7 @@
   margin-bottom: 26px;
 }
 .activity-options button,
-.local-session a {
+.local-session > a {
   background: var(--surface);
   color: var(--ink);
   border: 0;
@@ -715,4 +715,20 @@
   padding: 4px 9px;
   border-radius: 6px;
   white-space: nowrap;
+}
+
+.local-session h4 a,
+.local-session h4 a:hover {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+}
+.local-session h4 a:hover {
+  text-decoration: underline;
+}
+.local-session > a {
+  background: var(--accent);
+  color: var(--brand-ink);
 }

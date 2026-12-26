@@ -266,7 +266,8 @@ function EventRow({ event: e }: { event: Session }) {
         </time>
         <div>
           <h4>
-            {e.title} <span className="session-price">{e.price}</span>
+            <Link href={"/events/" + e.slug}>{e.title}</Link>{" "}
+            <span className="session-price">{e.price}</span>
           </h4>
           <strong>
             {e.timeLabel} · {e.venue}
@@ -276,16 +277,7 @@ function EventRow({ event: e }: { event: Session }) {
         {e.past ? (
           <span>Session ended</span>
         ) : (
-          <a
-            href={e.calendar}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={
-              "Add " + e.title + " on " + e.dateLabel + " to Google Calendar"
-            }
-          >
-            Add to Google Calendar ↗
-          </a>
+          <Link href={e.path}>Sign up · {e.price} →</Link>
         )}
       </article>
     );

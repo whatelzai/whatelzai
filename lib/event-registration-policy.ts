@@ -32,7 +32,8 @@ export type EventCheckoutConfig = {
   eventId: string;
   eventKey: string;
   amount: number;
-  priceId: string;
+  priceId: string | null;
+  communityTitle?: string;
   personalOffer?: { amount: number; priceId: string };
   returnOffer?: { amount: number; priceId: string };
 };
@@ -83,7 +84,26 @@ export function platformCheckoutParams(
   const event = seminarByKey(attempt.event_key || mapEvent.key);
   if (!event && !configured) throw Error("Unknown registration event");
   const eventId = configured?.eventId ?? event!.id;
-  const path = `/events/register?event=${encodeURIComponent(eventId)}`;
+  const path = configured?.communityTitle
+    ? `/events/${eventId}?`
+    : `/events/register?event=${encodeURIComponent(eventId)}&`;
+  if (configured?.communityTitle && configured.amount !== 2000)
+    throw Error("Only training goes to checkout");
+  const item = configured?.communityTitle
+    ? {
+        price_data: {
+          currency: "sgd",
+          unit_amount: configured.amount,
+          product_data: { name: configured.communityTitle },
+        },
+      }
+    : {
+        price:
+          configured?.priceId ??
+          (event!.id === mapEvent.id
+            ? "price_1UZvRuPA71qp9sGS6HIJUA8N"
+            : "price_1UbbJePA71qp9sGSyhBLclEo"),
+      };
   return {
     mode: "payment",
     client_reference_id: attempt.id,
@@ -91,17 +111,13 @@ export function platformCheckoutParams(
     metadata: { whatelz_event_id: eventId },
     line_items: [
       {
-        price:
-          configured?.priceId ??
-          (event!.id === mapEvent.id
-            ? "price_1UZvRuPA71qp9sGS6HIJUA8N"
-            : "price_1UbbJePA71qp9sGSyhBLclEo"),
+        ...item,
         quantity: 1,
       },
     ],
     expires_at: Math.floor(Date.parse(attempt.created_at) / 1000) + 3600,
-    success_url: `${origin}${path}&payment=returned`,
-    cancel_url: `${origin}${path}&payment=cancelled`,
+    success_url: `${origin}${path}payment=returned`,
+    cancel_url: `${origin}${path}payment=cancelled`,
     integration_identifier: "whatelz_event_signup_qkfzramh",
   } as Stripe.Checkout.SessionCreateParams;
 }
