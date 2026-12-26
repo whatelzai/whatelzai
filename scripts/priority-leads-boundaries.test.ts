@@ -47,6 +47,7 @@ test("lead plans query is restricted to verified owner and displayed lead IDs; s
       },
       "./model": model,
       "./sharing": {},
+      "./partner": { partnerCanEdit: async () => false },
       "@/lib/supabase-server": {
         supabaseAdmin: {
           from: (table: string) => {
@@ -129,6 +130,7 @@ test("lead plans query is restricted to verified owner and displayed lead IDs; s
 });
 test("priority mutation ignores forged owner and guards record revision", async () => {
   const calls: unknown[][] = [];
+  let canEdit = false;
   const actions = load<{
     setLeadPriority: (
       state: object,
@@ -137,7 +139,12 @@ test("priority mutation ignores forged owner and guards record revision", async 
   }>("app/leads/actions.ts", {
     "next/cache": { revalidatePath: () => {} },
     "next/navigation": {},
-    "@/lib/leads/server": { leadOwner: async () => "verified-owner" },
+    "@/lib/leads/server": {
+      leadAccess: async (id: string) => {
+        assert.equal(id, "11111111-1111-4111-8111-111111111111");
+        return { owner_id: "verified-owner", canEdit };
+      },
+    },
     "@/lib/leads/model": model,
     "@/lib/supabase-server": {
       supabaseAdmin: {
@@ -164,6 +171,10 @@ test("priority mutation ignores forged owner and guards record revision", async 
   form.set("priority", "true");
   form.set("owner_id", "forged");
   form.set("$ACTION_FAKE", "ignored");
+  const denied = await actions.setLeadPriority({}, form);
+  assert.ok(denied.error);
+  assert.equal(calls.length, 0);
+  canEdit = true;
   const result = await actions.setLeadPriority({}, form);
   assert.ok(result.error);
   assert.ok(
