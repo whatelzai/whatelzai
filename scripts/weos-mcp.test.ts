@@ -94,3 +94,60 @@ test("Beacon tools reject unauthorized fields and require revision on edits", ()
     parseWorkspace("weos_update_baobei", { id, name: "Test", revision: 1 }),
   );
 });
+
+import { requestedScope } from "../lib/weos-mcp";
+import { beaconTools, workspaceChallenge } from "../lib/weos-workspace";
+test("Beacon tools are discoverable without escalating read-only grants", () => {
+  assert.equal(beaconTools.length, 8);
+  for (const t of beaconTools) {
+    assert.deepEqual(t.securitySchemes, [
+      { type: "oauth2", scopes: ["weos.full"] },
+    ]);
+    assert.deepEqual(t._meta.securitySchemes, t.securitySchemes);
+  }
+  const refused = workspaceChallenge("weos.read");
+  assert.equal(refused?.isError, true);
+  const header = refused!._meta["mcp/www_authenticate"][0];
+  assert.match(header, /error="insufficient_scope"/);
+  assert.match(header, /error_description=".+"/);
+  assert.match(header, /scope="weos.full"/);
+  assert.ok(workspaceChallenge(""));
+  assert.equal(workspaceChallenge("weos.full"), null);
+});
+test("new consent accepts incremental scope requests and preserves explicit read-only", () => {
+  const parse = (s: string) => requestedScope(new URLSearchParams(s));
+  assert.equal(parse(""), "weos.full");
+  assert.equal(parse("scope=weos.read"), "weos.read");
+  assert.equal(parse("scope=weos.read+weos.full"), "weos.full");
+  assert.equal(parse("scope=weos.full+weos.read"), "weos.full");
+  assert.equal(parse("scope=weos.read&scope=weos.full"), null);
+  assert.equal(parse("scope=weos.full+admin"), null);
+  assert.equal(parse("scope="), null);
+});
+test("Codex client document accepts only the registered loopback callback path", async () => {
+  const id = "https://chatgpt.com/oauth/codex/example/client.json";
+  const request = async () =>
+    Response.json({
+      client_id: id,
+      client_name: "Codex",
+      redirect_uris: ["http://127.0.0.1/callback/example"],
+    });
+  assert.equal(
+    await resolveClient(
+      "weos",
+      id,
+      "http://127.0.0.1:42000/callback/example",
+      request,
+    ),
+    "Codex",
+  );
+  assert.equal(
+    await resolveClient(
+      "weos",
+      id,
+      "http://127.0.0.1:42000/callback/other",
+      request,
+    ),
+    null,
+  );
+});

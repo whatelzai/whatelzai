@@ -6,7 +6,7 @@ import {
   goals,
   activityStatuses,
 } from "./leads/model";
-import { scope } from "./weos-mcp";
+import { scope, tool, bearerChallenge } from "./weos-mcp";
 
 const id = z.uuid(),
   revision = z.number().int().positive(),
@@ -120,4 +120,28 @@ export function parseWorkspace(name: unknown, input: unknown) {
   )
     return null;
   return { name, data: result.data };
+}
+
+// Clients cache tools/list at connection time. Always advertise the same
+// capabilities to authenticated Beacons, but enforce the grant on invocation.
+export const beaconTools = [tool, ...workspaceTools].map((t) => ({
+  ...t,
+  _meta: { securitySchemes: t.securitySchemes },
+}));
+export function workspaceChallenge(granted: string) {
+  if (granted === scope) return null;
+  return {
+    isError: true,
+    content: [
+      {
+        type: "text",
+        text: "Connect weOS with Beacon access to use this tool. No records were changed.",
+      },
+    ],
+    _meta: {
+      "mcp/www_authenticate": [
+        `${bearerChallenge}, error="insufficient_scope", error_description="Reconnect weOS to allow workspace edits"`,
+      ],
+    },
+  };
 }
