@@ -8,7 +8,7 @@ export const publicEventNow = cache(() => Date.now());
 export const loadPublicEvents = cache(async (): Promise<CatalogEvent[]> => {
   const source = await db
     .from("events")
-    .select("id,type,slug,name,date,location,published,metadata", {
+    .select("id,type,slug,name,date,location,published,metadata,updated_at", {
       count: "exact",
     })
     .eq("published", true)
@@ -45,7 +45,9 @@ export const loadPublicEvents = cache(async (): Promise<CatalogEvent[]> => {
       .range(0, 999),
     db
       .from("event_signup_offers")
-      .select("event_id,amount,currency,closes_at,enabled", { count: "exact" })
+      .select("event_id,event_key,amount,currency,closes_at,enabled,capacity", {
+        count: "exact",
+      })
       .in(
         "event_id",
         events.map((e) => e.recordId),
@@ -80,13 +82,16 @@ export const loadPublicEvents = cache(async (): Promise<CatalogEvent[]> => {
     if (session) {
       if (
         offer &&
+        offer.event_key === session.id &&
         !e.cancelled &&
         e.key === session.id &&
         session.amount === offer.amount &&
         e.date === session.date &&
         Date.parse(session.startsAt) > publicEventNow()
-      )
+      ) {
+        e.capacity = offer.capacity;
         e.registrationUrl = session.path;
+      }
       continue;
     }
     const price = (source.data as CatalogRow[]).find(

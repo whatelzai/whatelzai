@@ -234,8 +234,8 @@ export default function EventBrowser({
             ))}
           </div>
           <p className="event-calendar-legend">
-            Run = Tuesday Run · BK = Picnic Reading · AI = AI training · MM =
-            Money Mindset · AMI = AI Money Intensive
+            Run = Night Run · BK = Picnic Reading · AI = Build Table or Training
+            · MM = Money Mindset · AMI = AI Money Intensive
             {shown.some((e) => e.cancelled) && " · × = Cancelled"}
           </p>
           <div className="event-month-agenda" aria-live="polite">

@@ -144,7 +144,7 @@ test("hosted metadata, return hints and owner labels have distinct sources", () 
   assert.equal(view({ app: "Local application" }).source, "unknown");
 });
 
-test("revocation takes precedence, expiry is inclusive and elevated scopes remain visible", () => {
+test("revocation takes precedence, expiry is inclusive and only effective MCP access appears", () => {
   const old = {
     ...base,
     expires_at: new Date(now).toISOString(),
@@ -152,15 +152,19 @@ test("revocation takes precedence, expiry is inclusive and elevated scopes remai
   };
   const view = describeSession(old, now);
   assert.equal(view.status, "Expired");
-  assert.equal(view.elevated, true);
-  assert.match(view.permissions, /Delete blog posts/);
+  assert.equal(view.elevated, false);
+  assert.equal(view.permissions, "No MCP permissions.");
+  const manual = describeSession({ ...old, name: "Admin CLI" }, now);
+  assert.equal(manual.elevated, true);
+  assert.match(manual.permissions, /elevated Admin API permissions/);
+  assert.deepEqual(manual.scopes, []);
   assert.equal(
     describeSession({ ...old, revoked_at: old.created_at }, now).status,
     "Revoked",
   );
   assert.equal(
     describeSession({ ...base, scopes: ["*"] }, now).access,
-    "Elevated access",
+    "Read and write",
   );
   assert.equal(
     describeSession(

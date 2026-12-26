@@ -3,6 +3,7 @@ export type EventTopic = "ai" | "money" | "combined";
 export type EventFormat = "weekly" | "sharing" | "intensive";
 export type CatalogRow = {
   id: string;
+  updated_at?: string;
   type: string;
   slug: string | null;
   name: string;
@@ -14,6 +15,7 @@ export type CatalogRow = {
 export type CatalogEvent = {
   id: string;
   recordId: string;
+  updatedAt?: string;
   key: string | null;
   slug: string | null;
   path: string;
@@ -149,6 +151,7 @@ export function projectEvent(row: CatalogRow): CatalogEvent | null {
   return {
     id,
     recordId: row.id,
+    updatedAt: row.updated_at,
     key: text(m.event_key, 160),
     slug: row.slug,
     path: `/events/${/^[A-Za-z0-9-]{1,100}$/.test(id) ? id : row.id}`,

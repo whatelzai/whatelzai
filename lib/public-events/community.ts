@@ -38,6 +38,9 @@ export const gatherings = {
 } as const;
 export type Activity = keyof typeof gatherings;
 export type Kind = Activity | "sharing";
+// Key by session so that confirming one date never changes another.
+const meetingPoints: Readonly<Partial<Record<string, string>>> = {};
+
 // Append a new number for each date. Never renumber existing links, even after cancellation.
 export const schedule: readonly [number, string, Kind][] = [
   [1, "2027-01-05", "running"],
@@ -71,13 +74,15 @@ export function occurrence(
           venue: "Bishan",
           timeLabel: "7–9 pm",
           end: "2100",
-          note: "Bring your own laptop and a task to work on with AI. Each session stands alone. The exact venue in Bishan is to be confirmed.",
+          note: "Bring your own laptop and a task to work on with AI. Each session stands alone.",
         }
       : gatherings[key];
-  const { title, note } = s;
+  const { title } = s;
   const amount = kind === "training" ? 2000 : 0;
-  const price = amount ? "S$20" : "Free";
+  const price = amount ? "S$" + amount / 100 : "Free";
   const id = "EVT-" + String(number).padStart(3, "0");
+  const meetingPoint = meetingPoints[id] ?? null;
+  const note = s.note + " Meeting point " + (meetingPoint ?? "TBC") + ".";
   const stamp = (time: string) => date.replaceAll("-", "") + "T" + time + "00";
   const instant = (time: string) =>
     date + "T" + time.slice(0, 2) + ":" + time.slice(2) + ":00+08:00";
@@ -88,7 +93,7 @@ export function occurrence(
     text: "WhatELZ AI | " + title,
     dates: stamp(s.start) + "/" + stamp(s.end),
     ctz: "Asia/Singapore",
-    location: s.venue + ", Singapore",
+    location: [meetingPoint, s.venue, "Singapore"].filter(Boolean).join(", "),
     details: price + " · " + note,
   });
   return {
@@ -98,6 +103,7 @@ export function occurrence(
     id,
     title,
     note,
+    meetingPoint,
     capacity: 10,
     amount,
     price,

@@ -156,6 +156,7 @@ export function resolveCall(
     patch_section: "content",
     rename_section: "new_heading",
     move_section: "new_position",
+    "testimonials.get": "id",
     "testimonials.set_headline": "headline",
     "testimonials.set_featured": "featured",
     "testimonials.set_keywords": "keywords",

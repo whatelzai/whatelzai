@@ -3,6 +3,7 @@ export const reportInput = z
   .object({
     title: z.string().trim().min(1).max(160),
     body_markdown: z.string().trim().min(1).max(16000),
+    idempotency_key: z.string().trim().min(1).max(128).optional(),
   })
   .strict();
 export const reportSource = "nm-business-report-v1";
