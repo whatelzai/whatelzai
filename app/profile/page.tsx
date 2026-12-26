@@ -22,44 +22,27 @@ import { ensureUserRow } from "@/lib/users";
 import { MemberNav } from "@/components/culture/MemberNav";
 import { SignOutButton } from "@/components/auth/AuthControls";
 import { InstallAppButton } from "@/components/fcos/AppInstallation";
-import { loadProfileData } from "@/lib/profile/server";
-import { UsageLimit } from "./UsageLimit";
-import { ResetCreditButton } from "./ResetCreditButton";
-import { availableReset, expiredReset } from "@/lib/profile/usage";
+import { DisconnectMcp } from "./DisconnectMcp";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Profile · weOS",
   robots: { index: false, follow: false },
 };
-const date = (value: string, language: string) =>
-  new Intl.DateTimeFormat(language === "zh" ? "zh-SG" : "en-SG", {
-    timeZone: "Asia/Singapore",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(value));
 const card =
   "rounded-[2rem] bg-white p-6 shadow-[0_8px_35px_rgba(0,0,0,0.035)] sm:p-8";
 export default async function Profile({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; resets?: string; before?: string }>;
+  searchParams: Promise<{ tab?: string; before?: string }>;
 }) {
   const user = await ensureUserRow();
   if (!user) redirect("/sign-in");
-  const { tab, resets, before } = await searchParams;
+  const { tab, before } = await searchParams;
   const { language, t } = await memberTranslator();
-  const resetHistory = resets === "history";
-  const usageTab = tab === "usage";
   const releasesTab = tab === "releases";
-  const { usage } = releasesTab ? { usage: null } : await loadProfileData();
-  const communityRoles =
-    !usageTab && !releasesTab ? await myCommunityRoles() : [];
+  const communityRoles = !releasesTab ? await myCommunityRoles() : [];
   const roleAccess = await weosAccess();
   const business = canUseBusinessTools(roleAccess.role);
-  const observedAt = usage ? Date.parse(usage.observedAt) : 0;
   const firstName = user.name?.split(" ")[0] || "friend";
   return (
     <main className="fcos-tab-page fcos-profile-page mx-auto min-h-dvh max-w-5xl space-y-6 bg-weos-paper px-5 pb-8 pt-6 text-zinc-950 sm:px-8">
@@ -77,8 +60,8 @@ export default async function Profile({
         }
       />
       <MemberNav current="/profile" compact persistent />
-      {!usageTab && !releasesTab && <LanguageSwitch />}
-      {!usageTab && !releasesTab && (
+      {!releasesTab && <LanguageSwitch />}
+      {!releasesTab && (
         <section className="flex items-center gap-4 py-3 sm:gap-6">
           <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-yellow-100 bg-yellow-50 text-3xl font-semibold text-weos-ink sm:h-28 sm:w-28">
             {user.image_url ? (
@@ -113,30 +96,6 @@ export default async function Profile({
           </div>
         </section>
       )}
-      {!releasesTab && (
-        <nav
-          aria-label="Profile sections"
-          className="flex rounded-2xl bg-zinc-200/60 p-1"
-        >
-          {[
-            {
-              label: "Profile",
-              href: "/profile",
-              selected: !usageTab && !releasesTab,
-            },
-            { label: "Usage", href: "/profile?tab=usage", selected: usageTab },
-          ].map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              aria-current={item.selected ? "page" : undefined}
-              className={`flex-1 whitespace-nowrap rounded-xl px-3 py-3 text-center text-sm font-semibold ${item.selected ? "bg-white text-weos-ink shadow-sm" : "text-zinc-500"}`}
-            >
-              {t(item.label)}
-            </Link>
-          ))}
-        </nav>
-      )}
       {releasesTab && (
         <Link
           href="/profile"
@@ -155,142 +114,6 @@ export default async function Profile({
         >
           <ReleaseArchive before={before} />
         </Suspense>
-      ) : usageTab ? (
-        <div className="space-y-5">
-          {!usage ? (
-            <section className={card}>
-              <h2 className="text-xl font-bold">
-                {t("Usage temporarily unavailable")}
-              </h2>
-              <p className="mt-3 text-sm text-zinc-500">
-                {t("Your balance could not be checked. Reload to try again.")}
-              </p>
-            </section>
-          ) : (
-            <>
-              <section className={card}>
-                <UsageLimit
-                  key={usage.renewsAt ?? "not-started"}
-                  remaining={usage.remaining}
-                  baseline={usage.baseline}
-                  reserved={usage.reserved}
-                  renewsAt={usage.renewsAt}
-                  observedAt={usage.observedAt}
-                />
-                {!usage.canChat && (
-                  <p className="mt-4 text-sm text-zinc-500">
-                    {t("AI Chat is currently unavailable.")}
-                  </p>
-                )}
-              </section>
-              <section className={card}>
-                <h2 className="text-lg font-semibold">
-                  {t("Usage limit resets")}
-                </h2>
-                <nav
-                  aria-label="Reset sections"
-                  className="mt-4 flex gap-1 border-b border-zinc-100 pb-3"
-                >
-                  {[
-                    {
-                      label: `${t("Available")} ${usage.resetCredits.filter((c) => availableReset(c, observedAt)).length}`,
-                      href: "/profile?tab=usage",
-                      selected: !resetHistory,
-                    },
-                    {
-                      label: t("History"),
-                      href: "/profile?tab=usage&resets=history",
-                      selected: resetHistory,
-                    },
-                  ].map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      aria-current={item.selected ? "page" : undefined}
-                      className={`min-h-11 rounded-xl px-4 py-3 text-sm font-medium ${item.selected ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-50"}`}
-                    >
-                      {t(item.label)}
-                    </Link>
-                  ))}
-                </nav>
-                {resetHistory ? (
-                  <div className="divide-y divide-zinc-100">
-                    {usage.resetCredits
-                      .filter((c) => c.used_at || expiredReset(c, observedAt))
-                      .map((c) => (
-                        <div key={c.id} className="py-4">
-                          <p className="text-sm font-semibold">
-                            {c.used_at
-                              ? t("Full reset used")
-                              : t("Full reset expired")}
-                          </p>
-                          <p className="mt-1 text-xs text-zinc-500">
-                            {c.used_at
-                              ? date(c.used_at, language)
-                              : `${t("Expired")} ${date(c.expires_at, language)} · SGT`}
-                          </p>
-                        </div>
-                      ))}
-                    {usage.history
-                      .filter((c) => c.reason === "owner-reset")
-                      .map((c) => (
-                        <div key={c.id} className="py-4">
-                          <p className="text-sm font-semibold">
-                            {t("Admin reset")}
-                          </p>
-                          <p className="mt-1 text-xs text-zinc-500">
-                            {date(c.started_at, language)}
-                          </p>
-                        </div>
-                      ))}
-                    {!usage.resetCredits.some(
-                      (c) => c.used_at || expiredReset(c, observedAt),
-                    ) &&
-                      !usage.history.some(
-                        (c) => c.reason === "owner-reset",
-                      ) && (
-                        <p className="py-5 text-sm text-zinc-500">
-                          {t("No resets used yet.")}
-                        </p>
-                      )}
-                  </div>
-                ) : (
-                  <div>
-                    {usage.resetCredits
-                      .filter((c) => availableReset(c, observedAt))
-                      .map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-start justify-between gap-3 pt-5"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold">
-                              {t("Full reset")}
-                            </p>
-                            <p className="mt-1 text-xs text-zinc-500">
-                              {t("Expires")} {date(c.expires_at, language)} ·
-                              SGT
-                            </p>
-                          </div>
-                          <ResetCreditButton
-                            credit={c.id}
-                            cycle={usage.currentCycleId}
-                          />
-                        </div>
-                      ))}
-                    {!usage.resetCredits.some((c) =>
-                      availableReset(c, observedAt),
-                    ) && (
-                      <p className="py-5 text-sm text-zinc-500">
-                        {t("No resets available.")}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </section>
-            </>
-          )}
-        </div>
       ) : (
         <div className="space-y-5">
           <MemberPass
@@ -334,6 +157,7 @@ export default async function Profile({
             <div className="border-t border-zinc-100 pt-5">
               <InstallAppButton language={language} />
             </div>
+            <DisconnectMcp />
             {isOwnerUser(user) && (
               <Link
                 href="/profile/connections"
@@ -350,7 +174,7 @@ export default async function Profile({
                 aria-hidden="true"
               />
               {t(
-                "Baobei profiles and saved HQH/HHH are visible to your team unless hidden. Your chats stay private. Signing in does not automatically link a team profile.",
+                "Baobei profiles and saved HQH/HHH are visible to your team unless hidden. Signing in does not automatically link a team profile.",
               )}
             </p>
           </section>

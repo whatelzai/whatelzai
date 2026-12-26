@@ -147,12 +147,6 @@ export default async function LeadPage({
         </section>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <Link
-          href={`/assistant?new=1&lead=${id}`}
-          className="rounded-full bg-yellow-100 px-4 py-3 text-sm font-medium"
-        >
-          Talk it through in Chat ↗
-        </Link>
         {lead.goal !== "Undecided" && (
           <span className="text-xs text-zinc-500">
             Working towards {lead.goal}

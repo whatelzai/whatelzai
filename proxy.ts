@@ -1,3 +1,4 @@
+import { operation } from "@/lib/weos-mcp";
 import { storedWeosRole } from "@/lib/weos-role-server";
 import { memberDestinationAllowed } from "@/lib/weos-roles";
 import { hasTeamAssignment } from "@/lib/team-assignment";
@@ -11,6 +12,26 @@ import { domainRoute } from "@/lib/domain-routing";
 
 import { mcpOrigin, mcpPath } from "@/lib/mcp-host";
 export default async function proxy(req: NextRequest) {
+  const pathname = req.nextUrl.pathname;
+  if (/^\/api\/member\/(assistant|emdee)(\/|$)/.test(pathname))
+    return new NextResponse(null, { status: 410 });
+  if (
+    /^\/assistant(\/|$)/.test(pathname) &&
+    pathname !== "/assistant/commitments"
+  )
+    return req.method === "GET"
+      ? NextResponse.redirect(new URL("/", req.url))
+      : new NextResponse(null, { status: 410 });
+  if (pathname.startsWith("/api/weos-mcp"))
+    return new NextResponse(null, { status: 404 });
+  if (req.headers.get("host") === "app.whatelz.ai") {
+    const op = operation(pathname);
+    if (op) {
+      const url = new URL(req.url);
+      url.pathname = "/api/weos-mcp/" + op;
+      return NextResponse.rewrite(url);
+    }
+  }
   // MCP clients authenticate with bearer tokens, not an admin browser session.
   if (mcpPath(req.nextUrl.pathname)) {
     if (!mcpOrigin(req)) return new NextResponse(null, { status: 404 });

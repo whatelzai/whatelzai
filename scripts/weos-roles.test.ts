@@ -50,7 +50,7 @@ test("Guest never gains app access; Ember has learning and events but no busines
     assert.equal(memberDestinationAllowed("ember", path), true);
   assert.deepEqual(
     roleTabs("ember").map((x) => x.label),
-    ["Events", "Chat", "Home", "Resources", "Profile"],
+    ["Events", "Home", "Resources", "Profile"],
   );
   assert.equal(roleTabs("torch")[0].label, "Baobeis");
 });

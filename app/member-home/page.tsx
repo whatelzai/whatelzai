@@ -9,14 +9,13 @@ import Link from "@/components/fcos/MemberLink";
 import { redirect } from "next/navigation";
 import {
   ArrowUpRight,
-  MessageCircle,
   CalendarDays,
   NotebookPen,
   ArrowRight,
   CircleCheck,
 } from "lucide-react";
 import { ensureUserRow } from "@/lib/users";
-import { memberApiEnabled } from "@/lib/member-ai/server";
+
 import { loadAttentionDashboard } from "@/lib/fcos/dashboard";
 import { dateLabel, todayUtc8 } from "@/lib/leads/model";
 import { MemberNav } from "@/components/culture/MemberNav";
@@ -36,7 +35,7 @@ export default async function MemberHome() {
     loadAttentionDashboard(),
     getMemberLanguagePreference(),
   ]);
-  const canChat = memberApiEnabled();
+
   const complete = data.leads.available && data.tasks.available;
   const total = complete
     ? (data.leads.count ?? 0) + (data.tasks.count ?? 0)
@@ -74,29 +73,6 @@ export default async function MemberHome() {
             People to reconnect with.
             <br />A next step worth taking.
           </p>
-          <div className="mt-6 border-t border-white/15 pt-5">
-            {canChat ? (
-              <Link
-                href="/assistant"
-                className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-yellow-300 px-4 py-3 text-sm font-semibold text-zinc-950"
-              >
-                <span className="flex items-center gap-2">
-                  <MessageCircle size={18} aria-hidden="true" />
-                  Think it through with Chat
-                </span>
-                <ArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-            ) : (
-              <p className="text-sm text-zinc-300">
-                AI Chat is temporarily unavailable.
-              </p>
-            )}
-            {canChat && (
-              <p className="mt-3 text-xs leading-5 text-zinc-400">
-                Your personal AI space · API usage only when you send a message.
-              </p>
-            )}
-          </div>
         </section>
         <section
           className={`${card} order-1 lg:order-2`}
@@ -128,14 +104,14 @@ export default async function MemberHome() {
             <Link href="/leads" className="rounded-full border px-3 py-2">
               {data.leads.count ?? "—"} follow-ups
             </Link>
-            {canChat && (
+            {
               <Link
                 href="/assistant/commitments"
                 className="rounded-full border px-3 py-2"
               >
                 {data.tasks.count ?? "—"} commitments
               </Link>
-            )}
+            }
           </div>
           {!complete && (
             <p
@@ -199,8 +175,8 @@ export default async function MemberHome() {
           )}
           {total !== null && total > data.items.length && (
             <p className="mt-3 text-xs text-zinc-500">
-              Showing {data.items.length} of {total}. Open Baobeis or Chat for
-              the full lists.
+              Showing {data.items.length} of {total}. Open Baobeis for the full
+              lists.
             </p>
           )}
           <p className="mt-3 border-t pt-3 text-xs leading-5 text-zinc-500">

@@ -411,5 +411,23 @@ test("database context scopes and RLS hold under real authenticated roles, not p
     db.query("select * from member_ai_messages"),
     /permission denied/,
   );
+  await db.exec("reset role");
+  await db.exec(
+    fs.readFileSync("supabase/migrations/20261224000300_weos_mcp.sql", "utf8"),
+  );
+  await db.query(
+    "insert into weos_mcp_grants(code_hash,user_id,auth_id,client_id,redirect_uri,challenge,token_hash,expires_at) values('code',$1,$2,'client','callback','challenge','test',now()+interval '1 day')",
+    [uid(1), uid(11)],
+  );
+  const mcp = (source: string, token = "test") =>
+    db.query("select weos_mcp_read($1,$2,'')", [token, source]);
+  await db.exec("set role authenticated");
+  await assert.rejects(mcp("leads"), /permission denied/);
+  await db.exec("reset role; set role service_role");
+  assert.equal((await mcp("leads")).rows.length, 1);
+  await assert.rejects(mcp("social"));
+  await assert.rejects(mcp("leads", "wrong"));
+  await db.exec("delete from weos_mcp_grants");
+  await assert.rejects(mcp("leads"));
   await db.close();
 });

@@ -6,7 +6,6 @@ import Link from "@/components/fcos/MemberLink";
 import {
   CalendarDays,
   House,
-  MessageCircle,
   UsersRound,
   Library,
   UserRound,
@@ -15,7 +14,7 @@ import { WeosBrand } from "@/components/brand/WeosBrand";
 import { memberTab } from "@/lib/fcos/navigation";
 const items = [
   { href: "/leads", label: "Baobeis", icon: UsersRound },
-  { href: "/assistant", label: "Chat", icon: MessageCircle },
+
   { href: "/", label: "Home", icon: House },
   { href: "/resources", label: "Resources", icon: Library },
   { href: "/profile", label: "Profile", icon: UserRound },
@@ -62,7 +61,7 @@ export function MemberNav({
         </span>
       </div>
       <div
-        className={`${persistent ? "fcos-persistent-tabs " : ""}fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-zinc-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_24px_rgba(0,0,0,0.04)] md:static md:gap-1 md:border-0 md:p-0 md:shadow-none`}
+        className={`${persistent ? "fcos-persistent-tabs " : ""}fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-zinc-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_24px_rgba(0,0,0,0.04)] md:static md:gap-1 md:border-0 md:p-0 md:shadow-none`}
       >
         {visibleItems.map((item) => (
           <Link
