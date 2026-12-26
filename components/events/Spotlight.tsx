@@ -1,11 +1,19 @@
 "use client";
+import { Buddy } from "./Buddy";
+import Image from "next/image";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  MapPin,
+} from "lucide-react";
 import type { CommunitySession } from "@/lib/public-events/community";
 const pitches = {
   running:
-    "Meet a few new running buddies in Bishan. Stay for supper if you’re hungry.",
+    "I’m Edmund. Come run with me in Bishan, then stay for supper. It’s easier to chat once we’ve caught our breath.",
   books:
     "Set aside a morning for that book you keep meaning to finish. Bring breakfast and meet other readers.",
   sharing:
@@ -35,6 +43,7 @@ export function Spotlight({ events }: { events: CommunitySession[] }) {
       aria-label="Upcoming events"
       aria-roledescription="carousel"
       className="spotlight"
+      data-pose={e.key}
       onTouchStart={(ev) => {
         origin.current = ev.touches[0].clientX;
       }}
@@ -51,49 +60,93 @@ export function Spotlight({ events }: { events: CommunitySession[] }) {
         }
       }}
     >
-      <div className="spot-controls">
-        <strong>Coming up</strong>
-        {events.length > 1 && (
-          <>
-            <button
-              type="button"
-              aria-label="Previous event"
-              onClick={() => step(-1)}
+      <div className="spot-copy">
+        <div className="spot-deck" aria-live="polite" aria-atomic="true">
+          {events.map((event) => (
+            <div
+              className="spot-slide"
+              key={event.id}
+              aria-hidden={e.id !== event.id}
+              inert={e.id !== event.id}
             >
-              <ArrowLeft />
-            </button>
-            <span>
-              {index + 1} / {events.length}
-            </span>
-            <button
-              type="button"
-              aria-label="Next event"
-              onClick={() => step(1)}
-            >
-              <ArrowRight />
-            </button>
-          </>
-        )}
+              {e.id === event.id ? (
+                <h1>{event.title}</h1>
+              ) : (
+                <div className="spot-placeholder">{event.title}</div>
+              )}
+              <p>{pitches[event.kind]}</p>
+              <div className="g-facts">
+                <span>
+                  <CalendarDays size={20} />
+                  {event.dateLabel} · {event.timeLabel}
+                </span>
+                <span>
+                  <MapPin size={20} />
+                  {event.venue}, Singapore
+                </span>
+              </div>
+              <div className="spot-actions">
+                <Link className="g-join" href={event.path}>
+                  Sign up · {event.price}
+                  <ArrowUpRight aria-hidden size={20} />
+                </Link>
+                <Link className="g-more" href={"/events/" + event.slug}>
+                  What to expect →
+                </Link>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="spot-controls">
+          {events.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous event"
+                onClick={() => step(-1)}
+              >
+                <ArrowLeft size={19} />
+              </button>
+              <span aria-label={`Event ${index + 1} of ${events.length}`}>
+                {events.map((item, i) => (
+                  <i key={item.id} data-current={i === index} />
+                ))}
+              </span>
+              <button
+                type="button"
+                aria-label="Next event"
+                onClick={() => step(1)}
+              >
+                <ArrowRight size={19} />
+              </button>
+            </>
+          )}
+        </div>
       </div>
-      <div aria-live="polite" aria-atomic="true">
-        <h1>{e.title}</h1>
-        <p>{pitches[e.kind]}</p>
-        <div className="g-facts">
-          <strong>
-            {e.dateLabel} · {e.timeLabel}
-          </strong>
-          <br />
-          {e.venue}, Singapore
-        </div>
-        <div className="spot-actions">
-          <Link className="g-join" href={e.path}>
-            Sign up · {e.price}
-            <ArrowUpRight aria-hidden size={20} />
-          </Link>
-          <Link className="g-more" href={"/events/" + e.slug}>
-            What to expect →
-          </Link>
-        </div>
+      <div className="spot-art">
+        <figure className="past-image">
+          <Image
+            src="/images/events/workshop-november.webp"
+            width={960}
+            height={1280}
+            sizes="(max-width:800px) 80vw, 465px"
+            priority
+            alt="Edmund speaking at his November workshop"
+          />
+          <figcaption>AI workshop · 12 Nov 2026</figcaption>
+        </figure>
+        <Buddy key={e.key} pose={e.key} />
+        <svg
+          className="spot-rays"
+          aria-hidden="true"
+          viewBox="0 0 100 90"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="7"
+          strokeLinecap="round"
+        >
+          <path d="M12 38 27 5M35 52 80 19M53 77 93 71" />
+        </svg>
       </div>
     </section>
   );
