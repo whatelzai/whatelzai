@@ -1,4 +1,5 @@
 "use client";
+import { pillars, tagline } from "./tagline";
 import { Buddy } from "./Buddy";
 import Image from "next/image";
 import { useRef, useState } from "react";
@@ -31,7 +32,7 @@ export function Spotlight({ events }: { events: CommunitySession[] }) {
   if (!e)
     return (
       <div>
-        <h1>Meet people in Singapore.</h1>
+        <h1>{tagline}</h1>
         <p>New dates are on the way.</p>
         <Link className="g-more" href="#gatherings">
           Explore the gatherings ↓
@@ -61,6 +62,13 @@ export function Spotlight({ events }: { events: CommunitySession[] }) {
       }}
     >
       <div className="spot-copy">
+        <div className="spot-tagline">
+          {Object.values(pillars).map((word) => (
+            <span key={word} data-active={word === pillars[e.key]}>
+              {word}{" "}
+            </span>
+          ))}
+        </div>
         <div className="spot-deck" aria-live="polite" aria-atomic="true">
           {events.map((event) => (
             <div

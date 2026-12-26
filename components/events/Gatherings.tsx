@@ -1,3 +1,4 @@
+import { pillars } from "./tagline";
 import { Buddy } from "./Buddy";
 import { Spotlight } from "./Spotlight";
 import { publicEventNow } from "@/lib/public-events/catalog-server";
@@ -88,7 +89,7 @@ export function HomeEvents() {
               >
                 <div>
                   <strong>
-                    {s.day} · {s.timeLabel}
+                    {pillars[k]} {s.day} · {s.timeLabel}
                   </strong>
                   <h3>{s.label}</h3>
                   <p>
@@ -142,6 +143,7 @@ export function Series({ activity }: { activity: Activity }) {
       <section className="g-feature">
         <div>
           <div className="g-series-name">
+            {pillars[activity]}{" "}
             {activity === "training" ? "Thursday AI Sessions" : s.title}
           </div>
           <h1>{c.heading}</h1>
