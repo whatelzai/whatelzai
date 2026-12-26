@@ -1,6 +1,20 @@
 export const origin = "https://app.whatelz.ai";
 export const resource = origin + "/mcp";
 export const scope = "weos.full";
+export const bearerChallenge = `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${scope}"`;
+
+// Clients may retain the legacy scope when requesting an upgrade.
+// Never turn an explicit read-only request into a full grant.
+export function requestedScope(q: URLSearchParams) {
+  const values = q.getAll("scope");
+  if (!values.length) return scope;
+  if (values.length !== 1) return null;
+  const names = values[0].split(/ +/);
+  if (!names.every((name) => name === "weos.read" || name === scope))
+    return null;
+  return names.includes(scope) ? scope : "weos.read";
+}
+
 export const sources = [
   "leads",
   "hqh",

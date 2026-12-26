@@ -1,4 +1,8 @@
-import { workspaceTools, parseWorkspace } from "@/lib/weos-workspace";
+import {
+  beaconTools,
+  workspaceChallenge,
+  parseWorkspace,
+} from "@/lib/weos-workspace";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
@@ -7,7 +11,15 @@ import { storedWeosRole } from "@/lib/weos-role-server";
 import { registerClient, escapeHtml } from "@/lib/auth/oauth-client";
 import { callback, resolveClient, label } from "@/lib/weos-client";
 import { databaseEvents, databaseHqh } from "@/lib/fcos/database-context";
-import { origin, resource, scope, tool, sources } from "@/lib/weos-mcp";
+import {
+  origin,
+  resource,
+  scope,
+  tool,
+  sources,
+  requestedScope,
+  bearerChallenge,
+} from "@/lib/weos-mcp";
 
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -21,7 +33,7 @@ const unauthorized = () =>
   new Response(null, {
     status: 401,
     headers: {
-      "WWW-Authenticate": `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="${scope}"`,
+      "WWW-Authenticate": bearerChallenge,
       "Cache-Control": "no-store",
     },
   });
@@ -82,23 +94,14 @@ async function rpc(req: Request) {
         ? params.protocolVersion
         : "2025-11-25",
       capabilities: { tools: {} },
-      serverInfo: { name: "weOS", version: "1.0.0" },
+      serverInfo: { name: "weOS", version: "1.1.0" },
     });
   if (method === "ping") return ok({});
-  const full = grant.access_scope === scope;
-  if (method === "tools/list")
-    return ok({
-      tools: full
-        ? [tool, ...workspaceTools]
-        : [
-            {
-              ...tool,
-              securitySchemes: [{ type: "oauth2", scopes: ["weos.read"] }],
-            },
-          ],
-    });
+  if (method === "tools/list") return ok({ tools: beaconTools });
   if (method !== "tools/call") return fail(-32601, "Method not found");
-  if (full && params?.name !== tool.name) {
+  if (params?.name !== tool.name) {
+    const challenge = workspaceChallenge(grant.access_scope);
+    if (challenge) return ok(challenge);
     const op = parseWorkspace(params?.name, params?.arguments);
     if (!op) return fail(-32602, "Invalid workspace action or fields");
     const { data, error } = await db.rpc("weos_workspace", {
@@ -161,7 +164,7 @@ async function authorize(req: Request, secret: string) {
   const id = q.get("client_id") || "",
     uri = q.get("redirect_uri"),
     challenge = q.get("code_challenge") || "";
-  const requested = q.get("scope") || scope;
+  const requested = requestedScope(q);
   if (
     !id ||
     !callback(uri) ||
@@ -169,8 +172,7 @@ async function authorize(req: Request, secret: string) {
     q.get("code_challenge_method") !== "S256" ||
     !/^[\w-]{43}$/.test(challenge) ||
     (q.has("resource") && q.get("resource") !== resource) ||
-    ![scope, "weos.read"].includes(requested) ||
-    q.getAll("scope").length > 1
+    !requested
   )
     return bad();
   const name = await resolveClient(secret, id, uri);
