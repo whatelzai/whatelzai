@@ -91,8 +91,8 @@ export default async function LeadsPage({
         <section className="space-y-3">
           <h2 className="text-sm font-medium text-zinc-500">Team Baobeis</h2>
           <p className="mt-3 text-xs text-zinc-500">
-            Team-visible profiles · read only. Showing up to 50 profiles from
-            the first 500 permitted leads.
+            Team profiles · Partners can edit shared profiles. Showing up to 50
+            profiles from the first 500 permitted leads.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {shared.map(({ photo_path, ...lead }) => (

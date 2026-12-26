@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { leadOwner } from "@/lib/leads/server";
+import { leadOwner, leadAccess } from "@/lib/leads/server";
 import {
   leadCreateSchema,
   leadUpdateSchema,
@@ -33,11 +33,14 @@ export async function saveLead(
   _previous: ActionResult,
   form: FormData,
 ): Promise<ActionResult> {
-  const owner = await leadOwner();
   const parsed = leadUpdateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success)
     return { error: "Check the profile fields and dates, then try again." };
   const { id, revision, ...fields } = parsed.data;
+  const access = await leadAccess(id);
+  if (!access?.canEdit)
+    return { error: "This profile is unavailable for editing." };
+  const owner = access.owner_id;
   const { data, error } = await supabaseAdmin
     .from("member_leads")
     .update({
@@ -68,10 +71,13 @@ export async function addActivity(
   _previous: ActionResult,
   form: FormData,
 ): Promise<ActionResult> {
-  const owner = await leadOwner();
   const parsed = activityCreateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success)
     return { error: "Enter an activity name, valid date and status." };
+  const access = await leadAccess(parsed.data.lead_id);
+  if (!access?.canEdit)
+    return { error: "This profile is unavailable for editing." };
+  const owner = access.owner_id;
   const { data: lead, error: leadError } = await supabaseAdmin
     .from("member_leads")
     .select("id")
@@ -93,10 +99,13 @@ export async function updateActivity(
   _previous: ActionResult,
   form: FormData,
 ): Promise<ActionResult> {
-  const owner = await leadOwner();
   const parsed = activityUpdateSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Choose a valid activity status." };
   const { id, lead_id, revision, status } = parsed.data;
+  const access = await leadAccess(lead_id);
+  if (!access?.canEdit)
+    return { error: "This profile is unavailable for editing." };
+  const owner = access.owner_id;
   const { data, error } = await supabaseAdmin
     .from("member_lead_activities")
     .update({
@@ -121,7 +130,6 @@ export async function setLeadPriority(
   _previous: ActionResult,
   form: FormData,
 ): Promise<ActionResult> {
-  const owner = await leadOwner();
   const parsed = z
     .object({
       id: z.uuid(),
@@ -137,6 +145,10 @@ export async function setLeadPriority(
   if (!parsed.success)
     return { error: "Reload this profile before changing priority." };
   const { id, revision, priority } = parsed.data;
+  const access = await leadAccess(id);
+  if (!access?.canEdit)
+    return { error: "This profile is unavailable for editing." };
+  const owner = access.owner_id;
   const result = await supabaseAdmin
     .from("member_leads")
     .update({

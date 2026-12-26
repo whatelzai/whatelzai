@@ -29,7 +29,7 @@ export default async function BriefingPage({
   if (!(await ensureUserRow())) redirect("/sign-in");
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
-  const note = await loadBriefing(id);
+  const note = await loadBriefing(id, true);
   if (!note) {
     const shared = await loadSharedBriefing(id);
     if (!shared) notFound();
@@ -117,7 +117,9 @@ export default async function BriefingPage({
         events={events}
         calendarMonth={month}
       />
-      <NoteSharing id={id} recipients={recipients} shares={shares} />
+      {!note.partnerEdit && (
+        <NoteSharing id={id} recipients={recipients} shares={shares} />
+      )}
     </main>
   );
 }

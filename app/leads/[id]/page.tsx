@@ -65,9 +65,11 @@ export default async function LeadPage({
           </div>
         </div>
         <p className="mt-5 text-xs text-zinc-500">
-          {canEdit
-            ? `Your profile · ${lead.visibility === "private" ? "Hidden" : "Team visible"}`
-            : "Team profile · read only"}
+          {lead.partnerEdit
+            ? "Shared profile · Both partners can edit"
+            : canEdit
+              ? `Your profile · ${lead.visibility === "private" ? "Hidden" : "Team visible"}`
+              : "Team profile · read only"}
         </p>
       </header>
       {(community.roles.length > 0 ||

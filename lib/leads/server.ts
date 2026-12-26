@@ -1,5 +1,6 @@
 import { requireBusinessTools } from "@/lib/weos-role-server";
 import "server-only";
+import { partnerCanEdit } from "./partner";
 import { sharedLeadIds, sharedLeadColumns } from "./sharing";
 import { requireAssignedUser } from "@/lib/app-access";
 import { supabaseAdmin } from "@/lib/supabase-server";
@@ -106,7 +107,12 @@ export async function leadAccess(id: string) {
       .eq("id", id)
       .maybeSingle();
     if (row.error) throw Error("Profile access unavailable.");
-    return row.data ? { ...row.data, canEdit: false } : null;
+    return row.data
+      ? {
+          ...row.data,
+          canEdit: await partnerCanEdit(viewer, row.data.owner_id, id, "lead"),
+        }
+      : null;
   }
   const grant = (await sharedLeadIds(viewer)).find((x) => x.id === id);
   if (!grant) return null;
@@ -117,7 +123,12 @@ export async function leadAccess(id: string) {
     .eq("owner_id", grant.owner_id)
     .maybeSingle();
   if (row.error) throw Error("Profile access unavailable.");
-  return row.data ? { ...row.data, canEdit: false } : null;
+  return row.data
+    ? {
+        ...row.data,
+        canEdit: await partnerCanEdit(viewer, row.data.owner_id, id, "lead"),
+      }
+    : null;
 }
 export async function loadLead(id: string) {
   const access = await leadAccess(id);
@@ -161,6 +172,7 @@ export async function loadLead(id: string) {
     revision: 0,
     ...fields,
     has_photo: Boolean(photo_path),
+    partnerEdit: access.canEdit && access.owner_id !== (await leadOwner()),
   } as Lead;
   if (history.error) throw Error("Activity history unavailable.");
   return {

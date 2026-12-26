@@ -1,5 +1,6 @@
 import { requireBusinessTools } from "@/lib/weos-role-server";
 import "server-only";
+import { partnerCanEdit } from "@/lib/leads/partner";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { requireAssignedUser } from "@/lib/app-access";
 import { sharedLeadIds } from "@/lib/leads/sharing";
@@ -31,9 +32,26 @@ export async function briefingLeads() {
   if (error) throw Error("Leads unavailable.");
   return data ?? [];
 }
-export async function loadBriefing(id: string) {
+export async function partnerBriefingOwner(viewer: string, id: string) {
+  const { data } = await supabaseAdmin
+    .from("member_briefings")
+    .select("owner_id,lead_ids")
+    .eq("id", id)
+    .neq("owner_id", viewer)
+    .eq("visibility", "team")
+    .maybeSingle();
+  if (
+    !data?.lead_ids?.length ||
+    !(await partnerCanEdit(viewer, data.owner_id, id, "briefing"))
+  )
+    return null;
+  return data.owner_id as string;
+}
+export async function loadBriefing(id: string, allowPartner = false) {
   await requireBusinessTools();
-  const owner = await fcosOwner();
+  const viewer = await fcosOwner();
+  const owner =
+    (allowPartner && (await partnerBriefingOwner(viewer, id))) || viewer;
   const { data, error } = await supabaseAdmin
     .from("member_briefings")
     .select(
@@ -43,7 +61,11 @@ export async function loadBriefing(id: string) {
     .eq("id", id)
     .maybeSingle();
   if (error) throw Error("Note unavailable.");
-  return data as Briefing | null;
+  return data
+    ? ({ ...data, partnerEdit: viewer !== owner } as Briefing & {
+        partnerEdit: boolean;
+      })
+    : null;
 }
 export async function loadBriefings(page = 1) {
   await requireBusinessTools();
