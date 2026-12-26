@@ -1,3 +1,4 @@
+import { mcpAccess, mcpGrant } from "@/lib/auth/scopes";
 import { mcpOrigin } from "@/lib/mcp-host";
 import { isMcpOwner } from "@/lib/auth/mcp-owner";
 import { NextRequest, NextResponse } from "next/server";
@@ -124,7 +125,7 @@ function consentPage(request: Consent, email: string, proof: string) {
     <p>Signed in as <bdi>${escapeHtml(email)}</bdi></p>
     <p>Returns to <bdi>${escapeHtml(new URL(redirect_uri).host)}</bdi></p>
     <section>
-      <h2>What this app can do</h2>
+      <h2>What this app can do</h2><p>Workspace access · ${mcpAccess(mcpGrant(scopes, redirect_uri)).workspace}</p>
       ${list(compact ? summarizeGrant(scopes) : full)}
       <details>
         <summary>${compact ? "All permissions and app details" : "App details"}</summary>
@@ -199,7 +200,12 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Invalid request. Reconnect the app.", {
       status: 400,
     });
-  const scopes = resolveGrant(u.searchParams.get("scope") ?? "");
+  const scopes = mcpAccess(
+    mcpGrant(
+      resolveGrant(u.searchParams.get("scope") ?? ""),
+      params.redirect_uri,
+    ),
+  ).scopes;
   if (!scopes.length)
     return page(
       `<h1>Can't connect this app</h1>

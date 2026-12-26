@@ -6,7 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase-server";
 import { generateToken, hashToken } from "@/lib/auth/tokens";
 import { recordAudit } from "@/lib/auth/audit";
 import { getClientIp, type RateLimitTier } from "@/lib/rate-limit";
-import { OWNER_SCOPE } from "@/lib/auth/scopes";
+import { mcpAccess, mcpGrant } from "@/lib/auth/scopes";
 import {
   clientHint,
   displayName,
@@ -57,7 +57,7 @@ function s256(verifier: string): string {
 
 // Decode the optional 5th payload segment (scopes, base64url'd space-joined).
 // Returns null when the payload only has 4 segments (pre-SPRINT-106 code)
-// so the caller can fall back to owner scope.
+// and requires fresh consent in that case.
 function decodeScopes(payload: string): string[] | null {
   const parts = payload.split(".");
   if (parts.length < 5) return null;
@@ -122,17 +122,14 @@ export async function POST(req: NextRequest) {
   if (!(await isMcpOwner(userRow)))
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  // Scope decode. Missing / empty → owner default (backwards compat).
-  const requestedScopes = decodeScopes(payload);
-  const scopes = requestedScopes ?? [OWNER_SCOPE];
-  const isOwnerScope = scopes.length === 1 && scopes[0] === OWNER_SCOPE;
-  const rateLimitTier: RateLimitTier = isOwnerScope ? "owner" : "agent";
-
-  // Issue a fresh, revocable auth_token. Name encodes whether it's
-  // owner-scope (broad) or narrow — helpful in /admin/tokens.
+  const stored = mcpGrant(decodeScopes(payload) ?? [], binding ? redirect : "");
+  const { scopes } = mcpAccess(stored);
+  if (!scopes.length)
+    return NextResponse.json({ error: "invalid_grant" }, { status: 400 });
+  const rateLimitTier: RateLimitTier = "agent";
   const token = generateToken();
   const now = new Date().toISOString();
-  const scopePrefix = isOwnerScope ? "oauth" : "oauth-scoped";
+  const scopePrefix = "oauth-scoped";
   const registration = binding
     ? {
         app: app ? displayName(Buffer.from(app, "base64url").toString()) : null,
@@ -164,7 +161,7 @@ export async function POST(req: NextRequest) {
       user_id: userId,
       token_hash: hashToken(token),
       name,
-      scopes,
+      scopes: stored,
       rate_limit_tier: rateLimitTier,
       expires_at: null,
     })

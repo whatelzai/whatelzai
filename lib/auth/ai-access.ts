@@ -1,4 +1,4 @@
-import { ALL_SCOPES, isElevatedScope, matchesScope } from "./scopes";
+import { mcpAccess, ALL_SCOPES, isElevatedScope, matchesScope } from "./scopes";
 import { describeGrant } from "./oauth-consent";
 
 const extraPermissions: Record<string, string> = {
@@ -180,14 +180,17 @@ export function describeSession(row: SessionRecord, now: number) {
     : row.expires_at && Date.parse(row.expires_at) <= now
       ? "Expired"
       : "Active";
-  const elevated = row.scopes.some(isElevatedScope);
-  const access = row.scopes.includes("*")
-    ? "Full owner access"
-    : elevated
-      ? "Elevated access"
-      : row.scopes.some((s) => !s.endsWith(":read"))
-        ? "Read and write"
-        : "Read only";
+  const { workspace, scopes } = mcpAccess(row.scopes);
+  const elevated = scopes.some(isElevatedScope);
+  const access = !scopes.length
+    ? "No MCP permissions"
+    : scopes.includes("*")
+      ? "Full owner access"
+      : elevated
+        ? "Elevated access"
+        : scopes.some((s) => !s.endsWith(":read"))
+          ? "Read and write"
+          : "Read only";
   const idle =
     now - Date.parse(row.last_used_at || row.created_at) >= 90 * 86400000;
   // Only these fields cross the server/client boundary.
@@ -211,8 +214,9 @@ export function describeSession(row: SessionRecord, now: number) {
         : null,
     reported,
     writeHint: clientHint(row.writes[0]?.user_agent),
-    scopes: row.scopes,
-    permissions: permissionText(row.scopes),
+    workspace,
+    scopes,
+    permissions: permissionText(scopes),
     started: row.created_at,
     used: row.last_used_at,
     expires: row.expires_at,

@@ -102,3 +102,48 @@ test("broader requests still show consequential permissions up front", () => {
     ],
   );
 });
+
+import { mcpAccess, mcpGrant } from "../lib/auth/scopes";
+test("only a bound ChatGPT callback admits personal scopes, within consent", () => {
+  const scopes = [
+    "docs:read",
+    "dashboard:read",
+    "events:read",
+    "social:publish",
+    "tokens:manage",
+  ];
+  for (const redirect of [
+    "",
+    "https://claude.ai/callback",
+    "https://agent.meta.ai/",
+    "https://chatgpt.com.example.net/connector/oauth/foo",
+    "https://chatgpt.com/other",
+    "http://chatgpt.com/connector/oauth/x",
+    "https://chatgpt.com/connector/oauth/a?x=1",
+  ]) {
+    assert.deepEqual(mcpAccess(mcpGrant(scopes, redirect)).scopes, [
+      "events:read",
+    ]);
+  }
+  for (const redirect of [
+    "https://chatgpt.com/connector/oauth/abc-123",
+    "https://chatgpt.com/connector_platform_oauth_redirect",
+  ]) {
+    assert.deepEqual(
+      mcpAccess(mcpGrant(scopes, redirect)).scopes,
+      scopes.slice(0, 3),
+    );
+  }
+  const legacy = mcpAccess(["*"]);
+  assert.ok(legacy.scopes.includes("reels:read"));
+  for (const scope of [
+    "*",
+    "tokens:manage",
+    "docs:read",
+    "dashboard:read",
+    "system:read",
+    "hackathons:read",
+  ])
+    assert.ok(!legacy.scopes.includes(scope));
+  assert.deepEqual(mcpAccess(["future:read", "docs:*"]).scopes, []);
+});

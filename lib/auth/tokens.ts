@@ -1,3 +1,4 @@
+import { mcpAccess } from "@/lib/auth/scopes";
 import { isMcpOwner } from "@/lib/auth/mcp-owner";
 import { isOwnerUser } from "@/lib/admin-policy";
 import { createHash, randomBytes } from "node:crypto";
@@ -49,7 +50,9 @@ export async function findActiveToken(
   if (error || !owner || !isOwnerUser(owner) || owner.id !== row.user_id)
     return null;
   if (audience === "mcp" && !(await isMcpOwner(owner))) return null;
-  return row;
+  return audience === "mcp"
+    ? { ...row, scopes: mcpAccess(row.scopes).scopes }
+    : row;
 }
 
 export async function touchTokenUsage(tokenId: string): Promise<void> {

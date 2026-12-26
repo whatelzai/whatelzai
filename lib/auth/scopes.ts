@@ -87,3 +87,58 @@ export function matchesScope(
   const resourcePrefix = required.slice(0, firstColon) + ":*";
   return granted.includes(resourcePrefix);
 }
+
+// Server-only grant metadata. Never include in ALL_SCOPES, consent scopes
+// or OAuth responses. Manual tokens and pre-policy sessions lack proof.
+const CHATGPT_BOUND = "@mcp/chatgpt-bound-v1";
+export function chatGPTCallback(uri: string) {
+  return (
+    uri === "https://chatgpt.com/connector_platform_oauth_redirect" ||
+    /^https:\/\/chatgpt\.com\/connector\/oauth\/[A-Za-z0-9_-]+$/.test(uri)
+  );
+}
+// Enumerate business permissions explicitly. Mixed data and future scopes
+// stay private until reviewed. A workspace never expands the original grant.
+const businessScopes = [
+  "reels:read",
+  "social:prepare",
+  "social:publish",
+  "blog:read",
+  "blog:write",
+  "blog:publish",
+  "blog:delete",
+  "newsletter:read",
+  "newsletter:write",
+  "newsletter:send",
+  "newsletter:subscribers:read",
+  "newsletter:subscribers:manage",
+  "services:read",
+  "services:write",
+  "services:delete",
+  "testimonials:read",
+  "testimonials:write",
+  "testimonials:feature",
+  "sections:read",
+  "sections:write",
+  "offers:read",
+  "events:read",
+  "quiz:read",
+  "quiz:manage",
+];
+export function mcpAccess(stored: readonly string[]) {
+  const personal = stored.includes(CHATGPT_BOUND);
+  return {
+    workspace: personal ? "Personal + NM Business" : "NM Business only",
+    scopes: personal
+      ? stored.filter((s) => s !== CHATGPT_BOUND)
+      : businessScopes.filter((s) => matchesScope(s, stored)),
+  };
+}
+export function mcpGrant(requested: readonly string[], boundRedirect: string) {
+  const scopes = requested.filter(
+    (s) => ALL_SCOPES.includes(s) && !isElevatedScope(s),
+  );
+  return chatGPTCallback(boundRedirect)
+    ? [...scopes, CHATGPT_BOUND]
+    : mcpAccess(scopes).scopes;
+}

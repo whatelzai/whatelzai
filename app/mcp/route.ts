@@ -1457,7 +1457,17 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const result = await handler(args, token.user_id);
+      const result =
+        name === "describe_tools"
+          ? {
+              tools: TOOL_SCHEMAS.filter(
+                (t) =>
+                  t.name === "describe_tools" ||
+                  (Object.hasOwn(TOOL_SCOPES, t.name) &&
+                    matchesScope(TOOL_SCOPES[t.name], token.scopes)),
+              ),
+            }
+          : await handler(args, token.user_id);
 
       if (WRITE_VERBS.has(name)) {
         void recordAudit({

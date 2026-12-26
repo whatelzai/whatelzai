@@ -406,6 +406,7 @@ test("active MCP credentials require current owner binding, stored privilege and
       users: { data: account },
     });
     const exports = load("lib/auth/tokens.ts", {
+      "@/lib/auth/scopes": await import("../lib/auth/scopes"),
       "@/lib/auth/mcp-owner": { isMcpOwner: async () => account === appOwner },
       "@/lib/admin-policy": ownerPolicy(OWNER),
       "@/lib/supabase-server": { supabaseAdmin: db.client },
@@ -483,9 +484,12 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
   const host = "admin.whatelz.ai";
   const origin = "https://" + host;
   const url = origin + "/oauth/authorize";
-  const redirect_uri =
-    "https://example.test/private-callback?key=private-value";
-  const client_id = client.registerClient(secret, "Notes & Co", [redirect_uri]);
+  let redirect_uri = "https://example.test/private-callback?key=private-value";
+  const chat = "https://chatgpt.com/connector/oauth/test-fixture";
+  const client_id = client.registerClient(secret, "Notes & Co", [
+    redirect_uri,
+    chat,
+  ]);
   const { createHash, randomBytes } = await import("node:crypto");
   const db = database({
     system_config: { data: { value: secret } },
@@ -555,11 +559,12 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     return value;
   };
   for (const [requested, expected] of [
-    [undefined, scopes.SAFE_DEFAULT_SCOPES],
-    ["*", scopes.SAFE_DEFAULT_SCOPES],
+    [undefined, scopes.mcpAccess(scopes.SAFE_DEFAULT_SCOPES).scopes],
+    ["*", scopes.mcpAccess(scopes.SAFE_DEFAULT_SCOPES).scopes],
     ["* docs:read newsletter:send docs:read", ["docs:read"]],
     ["docs:read docs:write tokens:manage", ["docs:read", "docs:write"]],
   ] as const) {
+    if (requested?.includes("docs:read")) redirect_uri = chat;
     const code_verifier = randomBytes(32).toString("base64url");
     const page = await get(requested, code_verifier);
     assert.equal(page.status, 200);
@@ -582,9 +587,10 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     );
     assert.equal(result.status, 303);
     const callback = new URL(result.headers.get("location")!);
-    assert.equal(callback.origin, "https://example.test");
-    assert.equal(callback.pathname, "/private-callback");
-    assert.equal(callback.searchParams.get("key"), "private-value");
+    assert.equal(callback.origin, new URL(redirect_uri).origin);
+    assert.equal(callback.pathname, new URL(redirect_uri).pathname);
+    if (redirect_uri !== chat)
+      assert.equal(callback.searchParams.get("key"), "private-value");
     assert.equal(callback.searchParams.get("state"), "test&state");
     const code = callback.searchParams.get("code");
     assert.ok(code);
@@ -618,12 +624,17 @@ test("one-click OAuth consent binds the signed-in owner to the permissions shown
     const issuedRow = db.calls
       .filter((c) => c.key === "insert" && c.table === "auth_tokens")
       .at(-1)?.value as { name: string };
+    assert.equal(
+      scopes.mcpAccess((issuedRow as unknown as { scopes: string[] }).scopes)
+        .workspace,
+      redirect_uri === chat ? "Personal + NM Business" : "NM Business only",
+    );
     assert.ok(issuedRow.name.endsWith(" · " + audit.payload.provider));
     assert.doesNotMatch(
       issuedRow.name,
       /private-callback|private-value|Untrusted replacement/,
     );
-    assert.equal(audit.payload.callbackHost, "example.test");
+    assert.equal(audit.payload.callbackHost, new URL(redirect_uri).host);
     assert.equal(audit.payload.metadataHost, null);
     assert.doesNotMatch(
       JSON.stringify(audit),
@@ -701,7 +712,7 @@ test("OAuth code redemption rechecks the current owner before issuing credential
       },
       "@/lib/auth/audit": { recordAudit: async () => {} },
       "@/lib/rate-limit": { getClientIp: () => "127.0.0.1" },
-      "@/lib/auth/scopes": { OWNER_SCOPE: "*" },
+      "@/lib/auth/scopes": await import("../lib/auth/scopes"),
     });
     const payload = `${challenge}.S256.${Math.floor(Date.now() / 1000)}.${account?.id ?? OWNER}`;
     const sig = crypto
@@ -717,10 +728,10 @@ test("OAuth code redemption rechecks the current owner before issuing credential
         body: new URLSearchParams({ code, code_verifier: verifier }),
       }),
     )) as Response;
-    assert.equal(response.status, account === appOwner ? 200 : 401);
+    assert.equal(response.status, account === appOwner ? 400 : 401);
     assert.equal(
       db.calls.some((c) => c.table === "auth_tokens"),
-      account === appOwner,
+      false,
     );
   }
 });
@@ -749,7 +760,7 @@ test("legacy MCP rejects unbound secrets and narrow credentials; owner full-scop
         findActiveToken: async () => credential,
         touchTokenUsage: (id: string) => touches.push(id),
       },
-      "@/lib/auth/scopes": { OWNER_SCOPE: "*" },
+      "@/lib/auth/scopes": await import("../lib/auth/scopes"),
     });
     const response = (await exports.POST(
       new Request("https://admin.whatelz.ai/api/mcp/function", {
@@ -964,6 +975,23 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   assert.deepEqual(audit, ["append_section"]);
   const groups = content(await call("discover"));
   const full = content(await call("describe_tools")).tools;
+  const policy = await import("../lib/auth/scopes");
+  scopes.splice(0, scopes.length, ...policy.mcpAccess(["*"]).scopes);
+  await request("initialize", { clientInfo: { name: "ChatGPT" } });
+  assert.equal((await call("list_docs")).error.code, -32001);
+  assert.equal(
+    (await call("read", { action: "list_docs", arguments: {} })).error.code,
+    -32001,
+  );
+  assert.equal((await call("write", args)).error.code, -32001);
+  assert.equal(writes, 1);
+  assert.ok(!content(await call("discover")).read.includes("list_docs"));
+  assert.ok(
+    !content(await call("describe_tools")).tools.some(
+      (tool: { name: string }) => tool.name === "list_docs",
+    ),
+  );
+
   assert.deepEqual(
     [...groups.read, ...groups.write, "describe_tools"].sort(),
     full.map((t: { name: string }) => t.name).sort(),
