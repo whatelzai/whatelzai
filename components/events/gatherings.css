@@ -523,3 +523,14 @@
     margin-top: 14px;
   }
 }
+
+.spot-tagline {
+  font-size: clamp(1.1rem, 1.7vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  margin-bottom: 1.2em;
+}
+.spot-tagline [data-active="true"] {
+  text-decoration: underline 0.13em;
+  text-underline-offset: 0.22em;
+}
