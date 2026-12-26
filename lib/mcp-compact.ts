@@ -9,14 +9,14 @@ const invoke = {
   required: ["action", "arguments"],
   properties: {
     action,
-    arguments: { type: "object", additionalProperties: true },
+    arguments: { type: "object" },
   },
 };
 export const compactTools = [
   {
     name: "discover",
     description:
-      "Find Whatelz actions by query or group. Supply action for its exact schema, or omit all fields for names.",
+      "List actions, search by query or group, or get a schema by action.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -31,14 +31,14 @@ export const compactTools = [
   },
   {
     name: "read",
-    description: "Run a Whatelz read action with the arguments from discover.",
+    description: "Read using the discovered schema.",
     inputSchema: invoke,
     annotations: { readOnlyHint: true },
   },
   {
     name: "write",
     description:
-      "Run a Whatelz mutation with the arguments from discover. Confirm the target before deleting, sending or publishing.",
+      "Write using the discovered schema. Confirm the target before deleting, sending or publishing.",
     inputSchema: invoke,
     annotations: {
       readOnlyHint: false,

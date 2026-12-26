@@ -26,7 +26,7 @@ export const TESTIMONIAL_CATEGORIES: readonly TestimonialCategory[] = [
 ];
 
 export const CATEGORY_LABELS: Record<TestimonialCategory, string> = {
-  trainer: "Training client",
+  trainer: "Event participant",
   mentor: "Mentee",
   peer: "Peer / manager",
   academic: "Professor / school staff",
@@ -35,7 +35,7 @@ export const CATEGORY_LABELS: Record<TestimonialCategory, string> = {
 };
 
 export const SUBMITTER_ROLE_LABELS: Record<TestimonialCategory, string> = {
-  trainer: "I attended a training / workshop with Edmund",
+  trainer: "I attended an event with Edmund",
   mentor: "Edmund mentored me (junior / mentee)",
   peer: "I've worked with Edmund as a peer / colleague / manager",
   academic:

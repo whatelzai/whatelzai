@@ -67,7 +67,7 @@ export default async function TestimonialsPage({
         <div className="mx-auto max-w-6xl">
           <section className="border-b border-zinc-200 pb-12">
             <p className="mt-6 max-w-2xl text-lg text-zinc-600">
-              Words from training clients, mentees, peers, professors, hackathon
+              Words from event participants, mentees, peers, professors, hackathon
               teammates, and friends. If you&rsquo;ve got something to add,{" "}
               <Link
                 href="/feedback"

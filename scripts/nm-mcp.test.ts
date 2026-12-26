@@ -58,3 +58,43 @@ test("each account has both destinations", () => {
     for (const platform of ["instagram", "threads"])
       assert.ok(destinations.some((d) => d === platform + ":" + account));
 });
+
+import { acceptsQuote, quoteInput } from "../lib/event-quote-input";
+import { communitySessions } from "../lib/public-events/community";
+import type { CatalogEvent } from "../lib/public-events/catalog";
+test("event testimonials require consent and nonempty public text", () => {
+  const input = { author_name: "J", quote: "A memorable evening." };
+  assert.equal(quoteInput.safeParse(input).success, false);
+  assert.deepEqual(
+    quoteInput.parse({ ...input, consent: "yes", published: true }),
+    { ...input, consent: "yes" },
+  );
+});
+test("allow ended public community sessions only with matching attribution", () => {
+  const session = communitySessions(0).find((s) => !s.cancelled)!;
+  const now = Date.parse(session.endsAt);
+  const e = {
+    id: session.id,
+    key: session.id,
+    date: session.date,
+    endsAt: session.endsAt,
+    listed: false,
+  } as CatalogEvent;
+  assert.ok(acceptsQuote(e, now));
+  assert.ok(!acceptsQuote(e, now - 1));
+  assert.ok(!acceptsQuote({ ...e, cancelled: true }, now));
+  assert.ok(!acceptsQuote({ ...e, key: "wrong" }, now));
+  assert.ok(!acceptsQuote({ ...e, id: "private" }, now));
+  assert.ok(acceptsQuote({ ...e, id: "public", listed: true }, now));
+});
+test("old profile scopes are retired", () => {
+  assert.deepEqual(
+    mcpAccess([
+      "sections:read",
+      "sections:write",
+      "hackathons:read",
+      "events:read",
+    ]).scopes,
+    ["events:read"],
+  );
+});

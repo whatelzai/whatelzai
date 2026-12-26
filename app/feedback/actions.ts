@@ -224,3 +224,41 @@ export async function submitPublicTestimonial(
   revalidatePath("/admin/testimonials");
   redirect("/feedback/thank-you");
 }
+
+export async function submitEventQuote(
+  id: string,
+  _prev: string,
+  form: FormData,
+) {
+  if (form.get("website")) return "invalid";
+  try {
+    await requireRateLimit();
+  } catch {
+    return "Please wait before submitting again.";
+  }
+  const { quoteInput } = await import("@/lib/event-quote-input");
+  const result = quoteInput.safeParse(Object.fromEntries(form));
+  if (!result.success)
+    return "Enter a display name, write 10–1,000 characters and confirm permission to publish.";
+  try {
+    const { attribution } = await import("@/lib/event-quotes");
+    const key = await attribution(id, true);
+    if (!key) return "This session is not accepting testimonials.";
+    const { supabaseAdmin } = await import("@/lib/supabase-server");
+    const { error } = await supabaseAdmin.from("testimonials").insert({
+      author_name: result.data.author_name,
+      quote: result.data.quote,
+      category: "trainer",
+      service_event_id: key,
+      submitted_at: new Date().toISOString(),
+      status: "pending",
+      published: false,
+      featured: false,
+      admin_note: "Event form · consent to publish quote and display name",
+    });
+    if (error) throw Error();
+  } catch {
+    return "We couldn’t save your testimonial. Please try again.";
+  }
+  return "saved";
+}

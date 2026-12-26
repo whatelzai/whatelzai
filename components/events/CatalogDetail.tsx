@@ -1,3 +1,4 @@
+import EventQuotes from "@/components/events/EventQuotes";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -193,6 +194,7 @@ export default function CatalogDetail({
           </Link>
         </p>
       )}
+      {past && !e.cancelled && <EventQuotes id={e.id} />}
       <PastEvents excludeRecordId={e.recordId} />
       <section className="event-book-story">
         <h2>
