@@ -409,7 +409,10 @@ test("partner editing requires reciprocal seats and current visibility in both d
   }));
   const seats = links.map(({ person_id }) => ({
     person_id,
-    metadata: { network_edit_partner: person_id === "a" ? "b" : "a" },
+    metadata: {
+      weos_beacon_user_id: person_id,
+      network_edit_partner: person_id === "a" ? "b" : "a",
+    },
   }));
   let visible = true;
   const api = load<typeof import("../lib/leads/partner")>(

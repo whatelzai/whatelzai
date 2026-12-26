@@ -18,13 +18,14 @@ export async function pairedOwner(viewer: string, owner: string) {
     .eq("team_id", first.team_id)
     .eq("weos_communities.slug", "whatelz")
     .eq("status", "active")
-    .in("role_code", ["beacon", "torch", "blaze"])
+    .eq("role_code", "beacon")
     .in("person_id", [first.person_id, second.person_id]);
   if (seats.error) return false;
   return links.data.every((link) =>
     seats.data.some(
       (seat) =>
         seat.person_id === link.person_id &&
+        seat.metadata?.weos_beacon_user_id === link.user_id &&
         seat.metadata?.network_edit_partner ===
           (link.user_id === viewer ? owner : viewer),
     ),

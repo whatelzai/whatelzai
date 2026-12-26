@@ -272,7 +272,7 @@ test("owner session is mapped through supabase_auth_user_id before admin rewrite
     ),
   );
 });
-test("admin API paths require the owner on public and member hosts; anonymous calls get 401", async () => {
+test("app never serves admin APIs, even for the owner", async () => {
   for (const host of ["whatelz.ai", "app.whatelz.ai", "admin.whatelz.ai"])
     for (const method of ["GET", "POST"]) {
       assert.equal(
@@ -284,7 +284,7 @@ test("admin API paths require the owner on public and member hosts; anonymous ca
             signedIn: false,
           })
         ).response.status,
-        401,
+        host === "app.whatelz.ai" ? 404 : 401,
       );
       assert.equal(
         (
@@ -295,12 +295,12 @@ test("admin API paths require the owner on public and member hosts; anonymous ca
             account: { id: OTHER, role: "admin" },
           })
         ).response.status,
-        403,
+        host === "app.whatelz.ai" ? 404 : 403,
       );
       assert.equal(
         (await proxyResult({ host, path: "/api/admin/tokens", method }))
           .response.status,
-        200,
+        host === "app.whatelz.ai" ? 404 : 200,
       );
     }
 });

@@ -104,8 +104,11 @@ export const loadCommunities = cache(async (): Promise<CommunityData> => {
   );
   const allowedPeople = new Map(view.people.map((x) => [x.id, x]));
   const visiblePersonIds = new Set(allowedPeople.keys());
-  const permitted = (rows.data ?? []).filter((x) =>
-    membershipVisible(x, canManage, allowedLeads, visiblePersonIds),
+  const permitted = (rows.data ?? []).filter(
+    (x) =>
+      (cs.find((c) => c.id === x.community_id)?.slug !== "whatelz" ||
+        (x.role_code === "beacon" && x.status === "active")) &&
+      membershipVisible(x, canManage, allowedLeads, visiblePersonIds),
   );
   const leadIds = [
     ...new Set(permitted.flatMap((x) => (x.lead_id ? [x.lead_id] : []))),
@@ -120,7 +123,7 @@ export const loadCommunities = cache(async (): Promise<CommunityData> => {
     roles: (roles.data ?? []).filter(
       (role) =>
         cs.find((c) => c.id === role.community_id)?.slug !== "whatelz" ||
-        ["beacon", "blaze", "torch", "ember", "guest"].includes(role.code),
+        role.code === "beacon",
     ) as CommunityRole[],
     canManage,
     people: view.people.map((x) => ({ id: x.id, name: x.display_name })),

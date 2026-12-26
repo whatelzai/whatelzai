@@ -1,5 +1,6 @@
 import { requireBusinessTools } from "@/lib/weos-role-server";
 import "server-only";
+import { isOwnerUser } from "@/lib/admin-policy";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { requireAssignedUser } from "@/lib/app-access";
 const leadOwner = async () => (await requireAssignedUser()).id;
@@ -15,7 +16,7 @@ export const sharedLeadColumns =
   "id,name,referrer_person_id,planned_sponsor_person_id,region,membership,stage,goal,relationship,story,interests,concerns,next_action,follow_up_on,is_priority,photo_path,updated_at";
 export async function sharedLeadIds(viewer: string) {
   const access = await requireBusinessTools();
-  if (access.actual === "beacon" && !access.preview) {
+  if (isOwnerUser(access.user) && !access.preview) {
     const all = await supabaseAdmin
       .from("member_leads")
       .select("id,owner_id")

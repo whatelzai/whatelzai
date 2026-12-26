@@ -29,7 +29,14 @@ function loader(role: string, abo = "ABO", linked = true) {
                     },
                   ]
                 : []
-              : [{ team_id: "t", person_id: "p", role_code: role }],
+              : [
+                  {
+                    team_id: "t",
+                    person_id: "p",
+                    role_code: role,
+                    metadata: { weos_beacon_user_id: "member" },
+                  },
+                ],
         }).then(resolve);
       return q;
     },
@@ -78,8 +85,11 @@ function loader(role: string, abo = "ABO", linked = true) {
   };
 }
 test("stored roles require an active Whatelz membership linked to the verified account", async () => {
-  const m = loader("blaze");
-  assert.equal(await m.stored({ id: "member", role: "unauthorized" }), "blaze");
+  const m = loader("beacon");
+  assert.equal(
+    await m.stored({ id: "member", role: "unauthorized" }),
+    "beacon",
+  );
   assert.ok(
     m.calls.some(
       (c) =>
@@ -113,26 +123,18 @@ test("stored roles require an active Whatelz membership linked to the verified a
     "guest",
   );
 });
-test("only the configured owner is Beacon; Torch requires a recorded ABO status", async () => {
+test("only bound Beacon seats grant access, independent of admin rank", async () => {
+  for (const role of ["blaze", "torch", "ember", "guest"])
+    assert.equal(
+      await loader(role).stored({ id: "member", role: "superadmin" }),
+      "guest",
+    );
   assert.equal(
-    await loader("beacon").stored({ id: "member", role: "superadmin" }),
-    "guest",
-  );
-  assert.equal(
-    await loader("guest").stored({
+    await loader("beacon").stored({
       id: "configured-owner",
       role: "superadmin",
     }),
-    "beacon",
+    "guest",
   );
-  assert.equal(
-    await loader("torch", "ABO").stored({ id: "member", role: "unauthorized" }),
-    "torch",
-  );
-  for (const abo of ["Unknown", "Not ABO"])
-    assert.equal(
-      await loader("torch", abo).stored({ id: "member", role: "unauthorized" }),
-      "ember",
-    );
-  assert.equal(await loader("ember").stored(null), "guest");
+  assert.equal(await loader("beacon").stored(null), "guest");
 });

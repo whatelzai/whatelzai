@@ -1,4 +1,3 @@
-import { RoleSwitch } from "@/components/fcos/RoleSwitch";
 import { weosAccess } from "@/lib/weos-role-server";
 import { canUseBusinessTools, roleLabels } from "@/lib/weos-roles";
 import { myCommunityRoles } from "@/lib/communities/server";
@@ -79,17 +78,6 @@ export default async function Profile({
       />
       <MemberNav current="/profile" compact persistent />
       {!usageTab && !releasesTab && <LanguageSwitch />}
-      {!usageTab && !releasesTab && roleAccess.role === "blaze" && (
-        <a
-          href="https://admin.whatelz.ai/community"
-          className="flex min-h-12 items-center rounded-2xl border border-zinc-200 bg-white px-5 text-sm font-medium"
-        >
-          Community administration →
-        </a>
-      )}
-      {!usageTab && !releasesTab && roleAccess.actual === "beacon" && (
-        <RoleSwitch />
-      )}
       {!usageTab && !releasesTab && (
         <section className="flex items-center gap-4 py-3 sm:gap-6">
           <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border-4 border-yellow-100 bg-yellow-50 text-3xl font-semibold text-weos-ink sm:h-28 sm:w-28">
