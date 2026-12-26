@@ -1,4 +1,5 @@
 "use client";
+import { destinations, manualDraft } from "@/lib/nm-mcp";
 import { useState } from "react";
 import { prepareSocialPost, publishSocialPost } from "../actions";
 export default function Composer() {
@@ -22,9 +23,9 @@ export default function Composer() {
         e.preventDefault();
         working(true);
         try {
-          if (draft.destination === "xiaohongshu") {
+          if (manualDraft(draft.destination)) {
             await navigator.clipboard.writeText(draft.text);
-            status("Copied. Open Xiaohongshu and paste your draft.");
+            status("Copied. Open the destination and paste your draft.");
             return;
           }
           if (ticket) {
@@ -63,12 +64,7 @@ export default function Composer() {
           value={draft.destination}
           onChange={(e) => edit("destination", e.target.value)}
         >
-          {[
-            "instagram:elz.ming",
-            "instagram:whatelz.ai",
-            "threads:elz.ming",
-            "xiaohongshu",
-          ].map((d) => (
+          {destinations.map((d) => (
             <option key={d}>{d}</option>
           ))}
         </select>
@@ -111,7 +107,7 @@ export default function Composer() {
       >
         {busy
           ? "Working…"
-          : draft.destination === "xiaohongshu"
+          : manualDraft(draft.destination)
             ? "Copy draft"
             : ticket
               ? "Publish to " + draft.destination

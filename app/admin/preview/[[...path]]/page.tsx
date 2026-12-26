@@ -21,7 +21,6 @@ const details = {
   hackathons: () => import("@/app/hackathons/[slug]/page"),
   leadership: () => import("@/app/leadership/[slug]/page"),
   mentorship: () => import("@/app/mentorship/[slug]/page"),
-  services: () => import("@/app/services/[slug]/page"),
   testimonials: () => import("@/app/testimonials/[slug]/page"),
   events: () => import("@/app/events/[date]/page"),
 };

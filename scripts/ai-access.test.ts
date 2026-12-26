@@ -148,12 +148,12 @@ test("revocation takes precedence, expiry is inclusive and elevated scopes remai
   const old = {
     ...base,
     expires_at: new Date(now).toISOString(),
-    scopes: ["newsletter:*"],
+    scopes: ["blog:*"],
   };
   const view = describeSession(old, now);
   assert.equal(view.status, "Expired");
   assert.equal(view.elevated, true);
-  assert.match(view.permissions, /Send newsletters/);
+  assert.match(view.permissions, /Delete blog posts/);
   assert.equal(
     describeSession({ ...old, revoked_at: old.created_at }, now).status,
     "Revoked",

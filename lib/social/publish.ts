@@ -3,12 +3,8 @@ import { z } from "zod";
 import { decryptSecret, encryptSecret } from "@/lib/daily/crypto";
 import { instagramPublisher } from "./server";
 
-const destination = z.enum([
-  "instagram:elz.ming",
-  "instagram:whatelz.ai",
-  "threads:elz.ming",
-  "xiaohongshu",
-]);
+import { destinations, manualDraft } from "../nm-mcp";
+const destination = z.enum(destinations);
 const draftSchema = z
   .object({
     destination,
@@ -57,7 +53,8 @@ async function publisher(owner: string, target: Destination) {
       threads: true,
     };
   }
-  if (target === "xiaohongshu") throw Error("Finish this post in Xiaohongshu.");
+  if (manualDraft(target))
+    throw Error("Finish this manual draft on its destination.");
   const account = await instagramPublisher(owner, target.split(":")[1]);
   return {
     base: "https://graph.instagram.com/v25.0/" + account.id,
@@ -73,6 +70,7 @@ export async function preparePost(owner: string, input: unknown) {
     throw Error("Caption exceeds the platform limit.");
   if (!threads && !draft.imageUrl)
     throw Error("Instagram requires a publicly accessible JPEG URL.");
+  if (manualDraft(draft.destination)) return { ...draft, manual: true };
   const account = await publisher(owner, draft.destination);
   const fields: Record<string, string> = threads
     ? { media_type: draft.imageUrl ? "IMAGE" : "TEXT", text: draft.text }

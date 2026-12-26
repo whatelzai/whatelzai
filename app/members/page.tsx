@@ -10,16 +10,12 @@ import { ManageBillingButton } from "./ManageBillingButton";
 export const metadata: Metadata = {
   title: "Members",
   description:
-    "Members-only learning library — quizzes, videos, e-books, and podcasts by Edmund.",
+    "Members-only learning library — videos, e-books, and podcasts by Edmund.",
 };
 
 export const dynamic = "force-dynamic";
 
 const COMING_SOON = [
-  {
-    label: "Quizzes",
-    body: "Short, self-check quizzes I built to test what I actually know — and what I'd expect you to.",
-  },
   {
     label: "Videos",
     body: "Recorded walkthroughs of AI systems, live builds, and behind-the-scenes of things I ship.",
@@ -113,7 +109,7 @@ export default async function MembersPage({
             </h1>
             <p className="mt-6 max-w-xl text-lg text-zinc-600">
               {offer?.description ??
-                "Members-only learning library — quizzes, videos, e-books, and podcasts."}
+                "Members-only learning library — videos, e-books, and podcasts."}
             </p>
 
             <p
@@ -170,10 +166,10 @@ export default async function MembersPage({
             <p className="mt-8 text-xs text-zinc-400">
               Prefer to work with me 1:1?{" "}
               <Link
-                href="/services"
+                href="/events"
                 className="underline underline-offset-2 hover:text-zinc-700"
               >
-                See services →
+                See events →
               </Link>
             </p>
           </>

@@ -126,7 +126,7 @@ export default async function Marketing() {
         <div className="flex flex-wrap gap-4">
           {[
             ["Blog", "blog"],
-            ["Newsletter", "newsletter"],
+            ["Reports", "network-marketing/reports"],
             ["Calendar", "calendar"],
           ].map(([title, path]) => (
             <Link
