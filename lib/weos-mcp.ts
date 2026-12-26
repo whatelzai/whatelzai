@@ -1,6 +1,6 @@
 export const origin = "https://app.whatelz.ai";
 export const resource = origin + "/mcp";
-export const scope = "weos.read";
+export const scope = "weos.full";
 export const sources = [
   "leads",
   "hqh",

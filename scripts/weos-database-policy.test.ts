@@ -427,7 +427,75 @@ test("database context scopes and RLS hold under real authenticated roles, not p
   assert.equal((await mcp("leads")).rows.length, 1);
   await assert.rejects(mcp("social"));
   await assert.rejects(mcp("leads", "wrong"));
+  await db.exec("reset role");
+  await db.exec(`alter table weos_community_memberships add column metadata jsonb default '{}';
+  alter table member_leads alter column id set default gen_random_uuid(),add column revision integer default 1,add column updated_at timestamptz,add column stage text,add column region text,add column goal text,add column is_priority boolean;
+  alter table member_briefings alter column id set default gen_random_uuid(),add column revision integer default 1;
+  alter table member_lead_activities alter column id set default gen_random_uuid(),add column owner_id uuid,add column revision integer default 1,add column updated_at timestamptz;`);
+  await db.exec(
+    fs.readFileSync(
+      "supabase/migrations/20261224000400_weos_beacon_workspace.sql",
+      "utf8",
+    ),
+  );
+  for (const [a, b] of [
+    [1, 3],
+    [3, 1],
+  ])
+    await db.query(
+      "update weos_community_memberships set role_code='beacon',metadata=$1 where id=$2",
+      [
+        JSON.stringify({
+          weos_beacon_user_id: uid(a),
+          network_edit_partner: uid(b),
+        }),
+        uid(a + 50),
+      ],
+    );
+  await db.exec("set role service_role");
+  const workspace = async (action: string, fields: object) =>
+    (
+      await db.query<{ r: { id: string; revision: number } }>(
+        "select weos_workspace('test',$1,$2) r",
+        ["weos_" + action, JSON.stringify(fields)],
+      )
+    ).rows[0].r;
+  await assert.rejects(workspace("create_baobei", { name: "Read only" }));
+  await db.exec("update weos_mcp_grants set access_scope='weos.full'");
+  const lead = await workspace("create_baobei", { name: "Sample" });
+  assert.equal(
+    (await workspace("update_baobei", { ...lead, story: "Test" })).revision,
+    2,
+  );
+  await assert.rejects(workspace("update_baobei", { ...lead, story: "Stale" }));
+  await assert.rejects(
+    workspace("create_baobei", { owner_id: uid(2), name: "Forged" }),
+  );
+  await assert.rejects(
+    workspace("update_baobei", { id: uid(200), revision: 1, name: "Private" }),
+  );
+  await workspace("update_baobei", {
+    id: uid(201),
+    revision: 1,
+    story: "Shared",
+  });
+  const note = await workspace("create_note", {
+    title: "Test",
+    kind: "HHH",
+    lead_ids: [lead.id],
+    occurred_on: "2026-12-01",
+  });
+  await workspace("update_note", { ...note, title: "Edited" });
+  const activity = await workspace("create_activity", {
+    lead_id: lead.id,
+    title: "Event",
+    status: "Planned",
+    activity_on: "2026-12-01",
+  });
+  await workspace("update_activity", { ...activity, status: "Attended" });
+  await workspace("find", { lead_id: lead.id });
   await db.exec("delete from weos_mcp_grants");
+  await assert.rejects(workspace("create_baobei", { name: "Revoked" }));
   await assert.rejects(mcp("leads"));
   await db.close();
 });

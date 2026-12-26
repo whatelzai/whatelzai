@@ -74,3 +74,23 @@ test("Muse CIMD must match the fetched document and callback", async () => {
     null,
   );
 });
+
+import { parseWorkspace, workspaceTools } from "../lib/weos-workspace";
+test("Beacon tools reject unauthorized fields and require revision on edits", () => {
+  assert.equal(workspaceTools.length, 7);
+  for (const t of workspaceTools)
+    assert.deepEqual(t.securitySchemes[0].scopes, ["weos.full"]);
+  const id = "c7f8db83-0470-4205-bd3a-c4fbdcf7ed14";
+  assert.equal(
+    parseWorkspace("weos_create_baobei", { name: "Test", owner_id: id }),
+    null,
+  );
+  assert.equal(
+    parseWorkspace("weos_update_baobei", { id, name: "Test" }),
+    null,
+  );
+  assert.equal(parseWorkspace("weos_delete_note", { id }), null);
+  assert.ok(
+    parseWorkspace("weos_update_baobei", { id, name: "Test", revision: 1 }),
+  );
+});
