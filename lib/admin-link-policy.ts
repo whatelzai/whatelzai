@@ -116,6 +116,9 @@ export function adminParent(pathname: string): string {
       : "/admin/ai-business";
   }
   if (p === "/preview" || p === "/playbook") return "/admin/ai-business";
+  if (p === "/marketing" || p === "/ai-business")
+    return "/admin/network-marketing";
+  if (p === "/personal/reels") return "/admin/marketing";
   if (p === "/calendar") return "/admin";
   if (p.startsWith("/rhythm/")) return "/admin/personal";
   if (p.startsWith("/personal/")) return "/admin/personal";

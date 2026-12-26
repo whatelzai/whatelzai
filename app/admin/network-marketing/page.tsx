@@ -62,15 +62,47 @@ export default function NetworkMarketingPage() {
   return (
     <AdminArea
       title="NM Business"
-      description="People, conversations and the next follow-up."
+      description="Community, content and follow-ups."
       intro={
-        <Suspense fallback={<WorkspaceFocusLoading />}>
-          <WorkspaceFocus lane="network-marketing" />
-        </Suspense>
+        <>
+          <Suspense fallback={<WorkspaceFocusLoading />}>
+            <WorkspaceFocus lane="network-marketing" />
+          </Suspense>
+          <details className="my-4 border-y py-3">
+            <summary className="cursor-pointer font-semibold">
+              Weekly rhythm
+            </summary>
+            <dl className="mt-3 grid grid-cols-[3rem_1fr] gap-y-3 text-sm">
+              <dt>Mon</dt>
+              <dd>Soon Ye · online evening class</dd>
+              <dt>Tue</dt>
+              <dd>Night Run · Bishan Park</dd>
+              <dt>Wed</dt>
+              <dd>Dream Workshop · in person</dd>
+              <dt>Thu</dt>
+              <dd>AI Sharing or Training · evening</dd>
+              <dt>Fri</dt>
+              <dd>Founder’s Club · online home gathering</dd>
+              <dt>Sat</dt>
+              <dd>Picnic Reading · Bishan Park, morning</dd>
+            </dl>
+          </details>
+        </>
       }
-      links={links.filter((link) =>
-        ["Leads", "Team management", "Quarterly goals"].includes(link.label),
-      )}
+      links={[
+        {
+          href: "/admin/ai-business",
+          label: "Events & resources",
+          description:
+            "Night Run, AI sessions, Picnic Reading and registrations.",
+        },
+        {
+          href: "/admin/marketing",
+          label: "Marketing",
+          description: "Threads and Instagram · three accounts.",
+        },
+        ...links.filter((link) => link.label === "Leads"),
+      ]}
       groups={[
         {
           label: "Activities & products",
@@ -88,7 +120,12 @@ export default function NetworkMarketingPage() {
         },
       ]}
       secondary={links.filter((link) =>
-        ["Culture", "Founder’s Club access"].includes(link.label),
+        [
+          "Team management",
+          "Quarterly goals",
+          "Culture",
+          "Founder’s Club access",
+        ].includes(link.label),
       )}
     />
   );

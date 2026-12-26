@@ -279,7 +279,7 @@ test("focus alerts follow Singapore transitions, including Overview, without sta
   assert.equal(at("2026-10-23T10:00:00Z"), null);
   assert.equal(at("2026-10-23T11:00:00Z")?.title, "Time for NM Business");
   assert.equal(at("2026-10-23T14:00:00Z")?.url, "/");
-  assert.equal(at("2026-10-24T01:00:00Z")?.url, "/ai-business");
+  assert.equal(at("2026-10-24T01:00:00Z")?.url, "/network-marketing");
   assert.equal(at("2026-10-24T10:00:00Z")?.title, "Time for Overview");
   assert.equal(at("2026-10-23T16:00:00Z"), null); // midnight is still Overview
   assert.equal(at("2026-10-23T14:04:59Z")?.title, "Time for Overview");
@@ -312,6 +312,6 @@ test("focus alerts respect per-device pause, edits, opt-in time and malformed sc
   };
   assert.equal(
     focusPushCandidate(now, custom, "2026-10-20T00:00:00Z")?.url,
-    "/ai-business",
+    "/network-marketing",
   );
 });

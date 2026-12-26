@@ -45,9 +45,32 @@ export default async function Marketing() {
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-16">
       <header>
-        <p className="text-xs font-semibold tracking-widest">02 / MARKETING</p>
+        <p className="text-xs font-semibold tracking-widest">
+          NM BUSINESS / MARKETING
+        </p>
         <h1 className="my-2 text-3xl font-semibold">Content studio</h1>
-        <p>@elz.ming · @kingstonshuo · @whatelz.ai</p>
+        <div className="mt-4 divide-y rounded-2xl border">
+          {["kingstonshuo", "elz.ming", "whatelz.ai"].map((handle) => (
+            <Link
+              key={handle}
+              href={adminUrl("/admin/personal/reels?reelAccount=" + handle)}
+              className="flex items-center justify-between gap-2 p-4"
+            >
+              <span>
+                <strong>@{handle}</strong>
+                <span className="block text-xs opacity-70">
+                  Threads · Instagram
+                </span>
+              </span>
+              <span className="rounded-full bg-yellow-300 px-3 py-2 text-xs font-semibold text-black">
+                Open Reels →
+              </span>
+            </Link>
+          ))}
+        </div>
+        <p className="mt-2 text-xs">
+          Schedule Instagram Reels here. Post to Threads manually.
+        </p>
         <div className="mt-4 flex flex-wrap gap-5 text-sm underline">
           <a
             href="https://drive.google.com/drive/folders/1S4vlaR26jnSVSTJQpZh1nRidghl4qvBa"

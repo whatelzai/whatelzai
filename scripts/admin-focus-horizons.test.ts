@@ -47,8 +47,9 @@ test("overview combines lanes and workspace scopes both horizons without convert
   assert.equal(all.weekly.length, 4);
   for (const lane of ["ai-business", "day-job", "network-marketing"] as const) {
     const scoped = focusHorizons([task], events, "2026-11-18", lane);
-    assert.ok(
-      [...scoped.today, ...scoped.weekly].every((x) => x.lane === lane),
+    assert.deepEqual(
+      new Set([...scoped.today, ...scoped.weekly].map((x) => x.lane)),
+      new Set(lane === "network-marketing" ? [lane, "ai-business"] : [lane]),
     );
   }
   assert.equal(all.today[0].kind, "event");

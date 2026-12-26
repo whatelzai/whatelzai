@@ -10,6 +10,16 @@ import Link from "./AdminLink";
 import { useAdminPreferences } from "./AdminPreferences";
 export function AdminBackTrail({ pathname }: { pathname: string }) {
   const { t } = useAdminPreferences();
+  const label = (name: string) =>
+    t(
+      (
+        {
+          "Network Marketing": "NM Business",
+          "ai business": "Events & resources",
+          marketing: "Marketing",
+        } as Record<string, string>
+      )[name] ?? name,
+    );
   const search = useSearchParams();
   const path = cleanAdminPath(pathname);
   const match = path.match(
@@ -96,9 +106,9 @@ export function AdminBackTrail({ pathname }: { pathname: string }) {
             <li key={i}>
               {i > 0 && <ChevronRight size={11} aria-hidden="true" />}
               {c.href ? (
-                <Link href={adminUrl(c.href)}>{t(c.label)}</Link>
+                <Link href={adminUrl(c.href)}>{label(c.label)}</Link>
               ) : (
-                <span aria-current="page">{t(c.label)}</span>
+                <span aria-current="page">{label(c.label)}</span>
               )}
             </li>
           ))}

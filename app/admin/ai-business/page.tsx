@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AdminArea } from "@/components/admin/AdminArea";
 
-export const metadata: Metadata = { title: "AI Business — Admin" };
+export const metadata: Metadata = { title: "Events & resources — Admin" };
 
 const links = [
   {
@@ -35,7 +35,7 @@ const links = [
 export default function AIBusinessPage() {
   return (
     <AdminArea
-      title="AI Business"
+      title="Events & resources"
       description="Events, relationships and paid offers."
       intro={
         <Suspense fallback={<WorkspaceFocusLoading />}>

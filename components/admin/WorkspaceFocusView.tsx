@@ -56,14 +56,14 @@ export function WorkspaceFocusView({
     );
   const warnings = unavailable.filter(
     (s) =>
-      !lane ||
+      (!lane && s !== "Company sprints") ||
       (lane === "personal"
         ? false
         : lane === "ai-business"
           ? s === "AI events"
           : lane === "day-job"
             ? s === "Company sprints"
-            : s !== "AI events" && s !== "Company sprints"),
+            : s !== "Company sprints"),
   );
   function row(item: FocusItem) {
     const Icon = icons[item.lane];

@@ -20,6 +20,8 @@ export default async function Page({
   const account = accountSchema.safeParse(reelAccount);
   return (
     <Bank
+      key={account.data}
+      initialAccount={account.data}
       monday={focusWeek(new Date()).start}
       connection={
         account.success && (connection === "success" || connection === "error")

@@ -52,10 +52,10 @@ test("weekday transitions use exact Singapore boundaries and Overview outside th
   ])
     assert.equal(at(`2026-10-26T${time}:00`).space, space, time);
 });
-test("weekend AI block and UTC day crossover are independent of device timezone", () => {
+test("weekend NM block and UTC day crossover are independent of device timezone", () => {
   assert.equal(at("2026-10-24T08:59:00").space, "Overview");
-  assert.equal(at("2026-10-24T09:00:00").space, "AI Business");
-  assert.equal(at("2026-10-25T17:59:00").space, "AI Business");
+  assert.equal(at("2026-10-24T09:00:00").space, "Network Marketing");
+  assert.equal(at("2026-10-25T17:59:00").space, "Network Marketing");
   assert.equal(at("2026-10-25T18:00:00").space, "Overview");
   assert.equal(focusAt(new Date("2026-10-26T01:00:00Z")).space, "Overview");
 });
@@ -197,12 +197,7 @@ test("Personal timetable choices remain explicit and retain schedule settings", 
 test("ordered priorities preserve calendar access without routing Home to work", () => {
   assert.deepEqual(
     adminWorkstreams.slice(1).map((w) => w.path),
-    [
-      "/admin/personal",
-      "/admin/marketing",
-      "/admin/ai-business",
-      "/admin/network-marketing",
-    ],
+    ["/admin/personal", "/admin/network-marketing"],
   );
   assert.equal(focusPath("Marketing"), "/admin/marketing");
   assert.equal(

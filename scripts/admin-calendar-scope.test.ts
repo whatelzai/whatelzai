@@ -11,9 +11,9 @@ test("header choices keep the calendar route and use validated, shareable scope 
   for (const [path, value, label] of [
     ["/admin", "all", "Overview"],
     ["/admin/personal", "personal", "Personal"],
-    ["/admin/ai-business", "ai-business", "AI Business"],
+    ["/admin/ai-business", "network-marketing", "Network Marketing"],
     ["/admin/network-marketing", "network-marketing", "Network Marketing"],
-    ["/admin/day-job", "day-job", "Day Job"],
+    ["/admin/day-job", "all", "Overview"],
   ]) {
     const target = new URL(
       calendarWorkspaceHref(path),

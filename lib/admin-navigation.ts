@@ -1,4 +1,4 @@
-export const adminWorkstreams = [
+const storedSpaces = [
   { label: "Overview", path: "/admin" },
   { label: "Personal", path: "/admin/personal" },
   { label: "Marketing", path: "/admin/marketing" },
@@ -7,12 +7,18 @@ export const adminWorkstreams = [
 ] as const;
 
 export const adminFocusSpaces = [
-  ...adminWorkstreams,
+  ...storedSpaces,
   { label: "Day Job", path: "/admin/day-job" },
 ] as const;
-export const calendarWorkstreams = adminFocusSpaces.filter(
-  (w) => w.label !== "Marketing",
+export const adminWorkstreams = storedSpaces.filter(
+  (w) => w.label !== "Marketing" && w.label !== "AI Business",
 );
+export const calendarWorkstreams = adminWorkstreams;
+export function includesLane(scope: string, lane: string) {
+  return (
+    scope === lane || (scope === "network-marketing" && lane === "ai-business")
+  );
+}
 export const pillarLabel = (name: string) =>
   name === "Network Marketing" ? "NM Business" : name;
 
@@ -29,7 +35,7 @@ export function adminNavigation(pathname: string) {
       within(path, root),
     )
   )
-    return { tab: "home" as const, workstream: "Marketing" };
+    return { tab: "home" as const, workstream: "Network Marketing" };
   if (within(path, "/personal") || within(path, "/rhythm"))
     return { tab: "home" as const, workstream: "Personal" };
   if (within(path, "/chat")) return { tab: "chat" as const, workstream: null };
@@ -49,12 +55,12 @@ export function adminNavigation(pathname: string) {
   ].some((root) => within(path, root))
     ? "Network Marketing"
     : within(path, "/day-job")
-      ? "Day Job"
+      ? "Overview"
       : path === "/" ||
           within(path, "/today") ||
           within(path, "/command-center") ||
           within(path, "/focus")
         ? "Overview"
-        : "AI Business";
+        : "Network Marketing";
   return { tab: "home" as const, workstream };
 }

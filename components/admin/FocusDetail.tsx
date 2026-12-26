@@ -1,3 +1,4 @@
+import { includesLane } from "@/lib/admin-navigation";
 import { notFound } from "next/navigation";
 import { Bot, Network, BriefcaseBusiness, CalendarDays } from "lucide-react";
 import { loadFocusDetail } from "@/lib/admin-focus/server";
@@ -34,7 +35,7 @@ export async function FocusDetail({
       </div>
     );
   }
-  if (!item || (lane && item.lane !== lane)) notFound();
+  if (!item || (lane && !includesLane(lane, item.lane))) notFound();
   const Icon = icons[item.lane];
   return (
     <article className="admin-ledger focus-detail">
