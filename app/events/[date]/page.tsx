@@ -1,3 +1,4 @@
+import EventQuotes from "@/components/events/EventQuotes";
 import CatalogPage from "@/components/events/CatalogPage";
 import { publicEventMetadata } from "@/lib/public-events/page";
 import { Series, seriesKey } from "@/components/events/Gatherings";
@@ -138,6 +139,7 @@ export default async function Page({ params }: Props) {
           ) : null}
         </section>
       </div>
+      {Date.parse(e.endsAt) <= now && <EventQuotes id={e.id} />}
     </main>
   );
 }

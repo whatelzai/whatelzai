@@ -8,10 +8,8 @@ export const SCOPES = {
   blog: ["read", "write", "publish", "delete"],
   reports: ["read", "write"],
   testimonials: ["read", "write", "feature"],
-  sections: ["read", "write"],
   dashboard: ["read", "write"],
   docs: ["read", "write"],
-  hackathons: ["read"],
   events: ["read"],
   system: ["read"],
   tokens: ["manage"],
@@ -98,8 +96,6 @@ const businessScopes = [
   "testimonials:read",
   "testimonials:write",
   "testimonials:feature",
-  "sections:read",
-  "sections:write",
   "events:read",
 ];
 export function mcpAccess(stored: readonly string[]) {
@@ -107,7 +103,7 @@ export function mcpAccess(stored: readonly string[]) {
   // Older dashboard grants already covered report cards. Expose only the
   // report subset, never the dashboard itself, to non-ChatGPT clients.
   const effective = stored.filter(
-    (s) => !/^(quiz|services|offers|newsletter):/.test(s),
+    (s) => !/^(quiz|services|offers|newsletter|sections|hackathons):/.test(s),
   );
   for (const verb of ["read", "write"]) {
     if (

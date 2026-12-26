@@ -39,13 +39,6 @@ import {
   getAggregateKeywords,
 } from "@/lib/testimonials";
 
-import { listHackathons } from "@/lib/hackathons";
-import { listServiceEvents } from "@/lib/service-events";
-import {
-  listLandingSections,
-  getLandingSection,
-  upsertLandingSection,
-} from "@/lib/landing-content";
 import { getSelfMetrics } from "@/lib/cockpit-self";
 import { fetchRemoteWidgets } from "@/lib/cockpit";
 import { publicQuote, destinations } from "@/lib/nm-mcp";
@@ -54,11 +47,6 @@ import {
   writeReport,
   readReports,
 } from "@/lib/nm-mcp-server";
-function activeSection(key: unknown) {
-  if (key !== "provocation" && key !== "pov" && key !== "track_record")
-    throw Error("Unknown section");
-  return key;
-}
 type ToolArgs = Record<string, unknown>;
 
 const TOOLS: Record<
@@ -151,7 +139,13 @@ const TOOLS: Record<
   "dashboard.delete_card": (a) => deleteDashboardCard(a.key as string),
 
   // Testimonials — pure-data reads. Server never summarises or drafts.
-  "testimonials.list_public": async () => listPublicTestimonials(),
+  "testimonials.list_public": async (a) => {
+    if (a.event_id === undefined) return listPublicTestimonials();
+    if (typeof a.event_id !== "string" || !a.event_id.trim())
+      throw Error("Expected a public event ID");
+    const { eventQuotes } = await import("@/lib/event-quotes");
+    return eventQuotes(a.event_id);
+  },
   "testimonials.list_all": async () => listPublicTestimonials(),
   "testimonials.get": (a) => getTestimonial(a.id as string),
   "testimonials.set_headline": (a) =>
@@ -163,19 +157,6 @@ const TOOLS: Record<
   "testimonials.aggregate_keywords": (a) =>
     getAggregateKeywords((a.limit as number | undefined) ?? 5),
 
-  "landing.list_sections": async () =>
-    (await listLandingSections()).filter((r) => r.key !== "training_offer"),
-  "landing.get_section": (a) => getLandingSection(activeSection(a.key)),
-  "landing.update_section": async (a) => {
-    await upsertLandingSection(activeSection(a.key), a.body);
-    return { ok: true };
-  },
-
-  "hackathons.list": async (a) =>
-    listHackathons((a.published_only as boolean | undefined) ?? true),
-  "service_events.list": async () => listServiceEvents(),
-
-  // Newsletter — What ELZ This Week? Compose, send, log distributions.
   // Command Center snapshot — same data the /admin/command-center page renders.
   // scope: 'self' (default) returns whatelz.ai only. 'all' includes EMDEE
   // owner metrics using the server-side token.
@@ -204,7 +185,7 @@ const TOOL_SCHEMAS = [
   {
     name: "community.overview",
     description:
-      "Community calendar in Singapore time, registration and check-in totals, plus aggregate event feedback. Never invite to unverified or closed sessions. Null means unavailable or suppressed.",
+      "Community events in Singapore time, registration and check-in totals, plus aggregate event feedback. Never invite to unverified or closed sessions. Null means unavailable or suppressed.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -510,8 +491,11 @@ const TOOL_SCHEMAS = [
   {
     name: "testimonials.list_public",
     description:
-      "Read all published + approved testimonials (the ones live on the site). Returns public quotes and keywords without contact or moderation data.",
-    inputSchema: { type: "object", properties: {} },
+      "Read all published + approved testimonials (the ones live on the site). Returns public quotes and keywords without contact or moderation data. Filter by community session ID with event_id.",
+    inputSchema: {
+      type: "object",
+      properties: { event_id: { type: "string", minLength: 1 } },
+    },
   },
   {
     name: "testimonials.list_all",
@@ -589,68 +573,6 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "landing.list_sections",
-    description:
-      "List every landing_content row (homepage section keys + current bodies + published state). Section keys today: 'provocation', 'pov', 'track_record'.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "landing.get_section",
-    description:
-      "Read one landing_content section by key — returns the current DB body regardless of published state (for editing).",
-    inputSchema: {
-      type: "object",
-      required: ["key"],
-      properties: {
-        key: {
-          type: "string",
-          enum: ["provocation", "pov", "track_record"],
-        },
-      },
-    },
-  },
-  {
-    name: "landing.update_section",
-    description:
-      "Upsert the JSON body for a landing_content section. Pass the full new body — this is a replace, not a merge. Use `landing.get_section` first to see the current shape.",
-    inputSchema: {
-      type: "object",
-      required: ["key", "body"],
-      properties: {
-        key: {
-          type: "string",
-          enum: ["provocation", "pov", "track_record"],
-        },
-        body: {
-          type: "object",
-          description:
-            "Full section body — see each section's TS interface in lib/landing-content.ts",
-        },
-      },
-    },
-  },
-  {
-    name: "hackathons.list",
-    description:
-      "Read hackathons. By default only published rows. Use for building briefings about competition activity.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        published_only: {
-          type: "boolean",
-          default: true,
-          description: "If false, include unpublished/draft hackathons.",
-        },
-      },
-    },
-  },
-  {
-    name: "service_events.list",
-    description:
-      "Read the training / mentorship / hackathon events that testimonials can attribute to. Read-only.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
     name: "system.metrics",
     description:
       "Overview snapshot — same data the /admin/command-center page renders. Pass scope='self' (default) for whatelz.ai only, or scope='all' to include EMDEE owner metrics (returns { whatelz, emdee }; the remote widget carries status 'available' | 'pending' | 'error').",
@@ -708,14 +630,6 @@ const TOOL_SCOPES: Record<string, string> = {
   "testimonials.set_keywords": "testimonials:write",
   "testimonials.set_featured": "testimonials:feature",
   // services
-  // landing sections
-  "landing.list_sections": "sections:read",
-  "landing.get_section": "sections:read",
-  "landing.update_section": "sections:write",
-  // read-only surfaces
-  "hackathons.list": "hackathons:read",
-  "service_events.list": "events:read",
-  // newsletter
   // command center
   "system.metrics": "system:read",
   // quiz
@@ -741,7 +655,6 @@ const WRITE_VERBS = new Set([
   "testimonials.set_headline",
   "testimonials.set_keywords",
   "testimonials.set_featured",
-  "landing.update_section",
 ]);
 
 function unauthorized(req: NextRequest, message: string) {

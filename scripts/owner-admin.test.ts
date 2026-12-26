@@ -984,6 +984,14 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   assert.deepEqual(audit, ["append_section"]);
   const groups = content(await call("discover"));
   const full = content(await call("describe_tools")).tools;
+  for (const name of [
+    "landing.list_sections",
+    "landing.get_section",
+    "landing.update_section",
+    "hackathons.list",
+    "service_events.list",
+  ])
+    assert.ok(!full.some((t: { name: string }) => t.name === name));
   const policy = await import("../lib/auth/scopes");
   scopes.splice(0, scopes.length, ...policy.mcpAccess(["*"]).scopes);
   await request("initialize", { clientInfo: { name: "ChatGPT" } });
