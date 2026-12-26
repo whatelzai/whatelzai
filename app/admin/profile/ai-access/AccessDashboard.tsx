@@ -207,7 +207,7 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
                           className="text-amber-600"
                         />
                       )}
-                      {s.access}
+                      {s.workspace} · {s.access}
                       {s.status !== "Active"
                         ? " · " + s.status
                         : s.idle && (

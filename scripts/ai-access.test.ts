@@ -32,7 +32,7 @@ test("missing metadata is never used as proof of identity or activity", () => {
   assert.equal(view.source, "unknown");
   assert.equal(view.title, "Unknown app");
   assert.equal(view.used, null);
-  assert.equal(view.access, "Read only");
+  assert.equal(view.access, "No MCP permissions");
   assert.equal(view.idle, true);
   assert.equal(view.status, "Active");
   assert.equal(
@@ -160,7 +160,7 @@ test("revocation takes precedence, expiry is inclusive and elevated scopes remai
   );
   assert.equal(
     describeSession({ ...base, scopes: ["*"] }, now).access,
-    "Full owner access",
+    "Elevated access",
   );
   assert.equal(
     describeSession(
