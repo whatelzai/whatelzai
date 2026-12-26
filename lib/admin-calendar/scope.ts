@@ -6,9 +6,9 @@ export type CalendarScope =
   | "network-marketing"
   | "day-job";
 export function calendarScope(value: string | undefined | null): CalendarScope {
-  return ["personal", "ai-business", "network-marketing", "day-job"].includes(
-    value ?? "",
-  )
+  if (value === "ai-business") return "network-marketing";
+  if (value === "day-job") return "all";
+  return ["personal", "network-marketing"].includes(value ?? "")
     ? (value as CalendarScope)
     : "all";
 }

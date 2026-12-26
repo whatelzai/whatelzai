@@ -52,23 +52,23 @@ test("existing tools stay under their parent venture and Today stays reachable u
   ])
     assert.deepEqual(adminNavigation(path), {
       tab: "home",
-      workstream: "AI Business",
+      workstream: "Network Marketing",
     });
   assert.deepEqual(adminNavigation("/day-job"), {
     tab: "home",
-    workstream: "Day Job",
+    workstream: "Overview",
   });
   assert.deepEqual(adminNavigation("/today/routines/whatelz-weekly-closeout"), {
     tab: "home",
     workstream: "Overview",
   });
 });
-test("Marketing owns the studio and publishing routes", () => {
+test("NM Business owns the studio and publishing routes", () => {
   for (const path of [
     "/marketing",
     "/admin/blog/new",
     "/newsletter",
     "/personal/reels",
   ])
-    assert.equal(adminNavigation(path).workstream, "Marketing");
+    assert.equal(adminNavigation(path).workstream, "Network Marketing");
 });

@@ -34,13 +34,15 @@ function shift(week: string, n: number) {
 }
 export default function Bank({
   monday,
+  initialAccount,
   connection,
 }: {
   monday: string;
+  initialAccount?: ConnectionResult["account"];
   connection?: ConnectionResult;
 }) {
   const [view, setView] = useState<"sources" | "schedule">(
-    connection ? "schedule" : "sources",
+    initialAccount || connection ? "schedule" : "sources",
   );
   useEffect(() => {
     if (!connection) return;
@@ -77,7 +79,11 @@ export default function Bank({
         <Sources monday={monday} active={view === "sources"} />
       </div>
       <div hidden={view !== "schedule"}>
-        <Schedule active={view === "schedule"} connection={connection} />
+        <Schedule
+          initialAccount={initialAccount}
+          active={view === "schedule"}
+          connection={connection}
+        />
       </div>
     </div>
   );

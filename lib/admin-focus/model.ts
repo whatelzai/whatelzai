@@ -1,3 +1,4 @@
+import { includesLane } from "../admin-navigation";
 import type { Task } from "../daily/model";
 import type { AdminCalendarEvent } from "../admin-calendar/model";
 import { addDays, validDay } from "../admin-calendar/model";
@@ -26,7 +27,7 @@ export function focusHorizons(
       (t) =>
         t.accepted_on &&
         ["open", "blocked", "waiting"].includes(t.status) &&
-        (!lane || t.lane === lane),
+        (!lane || includesLane(lane, t.lane)),
     )
     .map((t) => ({
       id: `task:${t.id}`,
@@ -46,7 +47,7 @@ export function focusHorizons(
       href: "/admin/today#commitments",
     }));
   const calendarAnchors: FocusItem[] = events
-    .filter((e) => !lane || e.lane === lane)
+    .filter((e) => !lane || includesLane(lane, e.lane))
     .map((e) => ({
       ...e,
       id: `event:${e.id}`,

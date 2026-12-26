@@ -105,15 +105,17 @@ async function request<T>(
 
 export default function Schedule({
   active,
+  initialAccount,
   connection,
 }: {
   active: boolean;
+  initialAccount?: ReelAccount;
   connection?: ConnectionResult;
 }) {
   const [target, setTarget] = useState<{
     account: ReelAccount;
     outcome?: ConnectionResult["outcome"];
-  }>(connection ?? { account: "whatelz.ai" });
+  }>(connection ?? { account: initialAccount ?? "whatelz.ai" });
   return (
     <Destination
       key={target.account}

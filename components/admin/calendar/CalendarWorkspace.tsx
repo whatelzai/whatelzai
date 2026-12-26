@@ -1,4 +1,5 @@
 "use client";
+import { includesLane } from "@/lib/admin-navigation";
 import { type CalendarScope } from "@/lib/admin-calendar/scope";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Network, BriefcaseBusiness, CalendarDays, X } from "lucide-react";
@@ -20,7 +21,7 @@ const icons = {
 const BATCH = 8;
 export function CalendarWorkspace({
   events,
-  unavailable,
+  unavailable: sources,
   today,
   communityYears,
   lane = "all",
@@ -31,6 +32,7 @@ export function CalendarWorkspace({
   communityYears?: string;
   lane?: CalendarScope;
 }) {
+  const unavailable = sources.filter((source) => source !== "Company sprints");
   const [count, setCount] = useState(BATCH),
     [selected, setSelected] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null),
@@ -41,7 +43,9 @@ export function CalendarWorkspace({
   const index = useMemo(
     () =>
       indexCalendarEvents(
-        events.filter((e) => lane === "all" || e.lane === lane),
+        events.filter((e) =>
+          lane === "all" ? e.lane !== "day-job" : includesLane(lane, e.lane),
+        ),
         weeks[0]?.start ?? today,
       ),
     [events, lane, weeks, today],

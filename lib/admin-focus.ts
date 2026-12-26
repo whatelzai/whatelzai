@@ -23,7 +23,7 @@ export const DEFAULT_FOCUS: FocusSettings = {
     { days: "weekdays", start: 540, end: 1080, space: "Overview" },
     { days: "weekdays", start: 1080, end: 1140, space: "Overview" },
     { days: "weekdays", start: 1140, end: 1320, space: "Network Marketing" },
-    { days: "weekends", start: 540, end: 1080, space: "AI Business" },
+    { days: "weekends", start: 540, end: 1080, space: "Network Marketing" },
   ],
 };
 // Saved schedules support all four epics, including Personal.
@@ -31,7 +31,11 @@ export function normalizeFocusSettings(settings: FocusSettings): FocusSettings {
   return {
     ...settings,
     blocks: settings.blocks.map((b) =>
-      b.space === "Day Job" ? { ...b, space: "Overview" as const } : b,
+      b.space === "Day Job"
+        ? { ...b, space: "Overview" as const }
+        : b.space === "Marketing" || b.space === "AI Business"
+          ? { ...b, space: "Network Marketing" as const }
+          : b,
     ),
   };
 }

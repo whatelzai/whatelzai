@@ -16,7 +16,7 @@ import {
   shiftPeriod,
   visibleEvents,
 } from "../lib/admin-calendar/model";
-test("new destinations are utility tabs; public-site profile tools remain AI Business", () => {
+test("new destinations are utility tabs; public-site profile tools belong to NM Business", () => {
   for (const [path, tab] of [
     ["/chat", "chat"],
     ["/profile", "profile"],
@@ -28,7 +28,7 @@ test("new destinations are utility tabs; public-site profile tools remain AI Bus
     });
   assert.equal(
     adminNavigation("/admin/ai-business/profile").workstream,
-    "AI Business",
+    "Network Marketing",
   );
 });
 test("chat origin and request bounds reject cross-site or role/model injection", () => {
