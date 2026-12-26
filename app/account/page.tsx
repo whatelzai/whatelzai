@@ -30,33 +30,6 @@ async function loadEntitlementState(userId: string): Promise<EntitlementState> {
   return { status: data ? "revoked" : "none" };
 }
 
-async function loadArchetype(userId: string): Promise<{
-  key: string;
-  name: string | null;
-  one_line: string | null;
-} | null> {
-  const { data: attempt } = await supabaseAdmin
-    .from("quiz_attempts")
-    .select("archetype_key")
-    .eq("user_id", userId)
-    .not("completed_at", "is", null)
-    .order("completed_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const key = attempt?.archetype_key as string | undefined;
-  if (!key) return null;
-  const { data: arch } = await supabaseAdmin
-    .from("quiz_archetypes")
-    .select("name, one_line")
-    .eq("slug", key)
-    .maybeSingle();
-  return {
-    key,
-    name: (arch?.name as string | undefined) ?? null,
-    one_line: (arch?.one_line as string | undefined) ?? null,
-  };
-}
-
 export default async function AccountPage() {
   const { userId } = await auth();
   if (!userId) redirect("/sign-in?redirect_url=/account");
@@ -75,11 +48,7 @@ export default async function AccountPage() {
     }
   }
 
-  const [ent, archetype] = await Promise.all([
-    loadEntitlementState(userId),
-    loadArchetype(userId),
-  ]);
-
+  const ent = await loadEntitlementState(userId);
   return (
     <main className="editorial-index mx-auto max-w-2xl px-6 py-16">
       <header className="mb-10">
@@ -94,29 +63,6 @@ export default async function AccountPage() {
           Your event registrations →
         </Link>
       </p>
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6">
-        <h2 className="text-sm font-mono uppercase tracking-widest text-zinc-500">
-          Your archetype
-        </h2>
-        {archetype ? (
-          <div className="mt-3">
-            <p className="text-xl font-semibold text-zinc-900">
-              {archetype.name ?? archetype.key}
-            </p>
-            {archetype.one_line && (
-              <p className="mt-2 text-sm text-zinc-600">{archetype.one_line}</p>
-            )}
-          </div>
-        ) : (
-          <p className="mt-3 text-sm text-zinc-600">
-            You haven&apos;t taken the quiz yet.{" "}
-            <Link href="/quiz/what-kind-of-solopreneur" className="underline">
-              Take it now →
-            </Link>
-          </p>
-        )}
-      </section>
-
       <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6">
         <h2 className="text-sm font-mono uppercase tracking-widest text-zinc-500">
           Your Playbook

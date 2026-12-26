@@ -106,11 +106,19 @@ export default function NetworkMarketingPage() {
       groups={[
         {
           label: "Activities & products",
-          links: links.filter((link) =>
-            ["Founder’s Club calendar", "Product catalogue"].includes(
-              link.label,
+          links: [
+            {
+              href: "/admin/network-marketing/reports",
+              label: "Reports",
+              description:
+                "Community and marketing updates from your assistants.",
+            },
+            ...links.filter((link) =>
+              ["Founder’s Club calendar", "Product catalogue"].includes(
+                link.label,
+              ),
             ),
-          ),
+          ],
         },
         {
           label: "Member administration",

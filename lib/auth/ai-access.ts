@@ -2,10 +2,7 @@ import { mcpAccess, ALL_SCOPES, isElevatedScope, matchesScope } from "./scopes";
 import { describeGrant } from "./oauth-consent";
 
 const extraPermissions: Record<string, string> = {
-  "newsletter:send": "Send newsletters.",
-  "newsletter:subscribers:manage": "Manage subscribers.",
   "blog:delete": "Delete blog posts.",
-  "services:delete": "Delete services.",
   "social:publish": "Publish social posts.",
   "tokens:manage": "Manage tokens.",
 };

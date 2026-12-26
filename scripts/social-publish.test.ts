@@ -13,6 +13,7 @@ test("prepared Instagram container binds owner and destination; manual drafts ma
   const calls: string[] = [];
   const mocks: Record<string, unknown> = {
     "server-only": {},
+    "../nm-mcp": await import("../lib/nm-mcp"),
     zod: { z },
     "@/lib/daily/crypto": {
       encryptSecret: (s: string) => s,
@@ -47,6 +48,13 @@ test("prepared Instagram container binds owner and destination; manual drafts ma
       text: "caption",
     }),
   );
+  for (const handle of ["kingstonshuo", "whatelz.ai"]) {
+    const preview = await preparePost("owner", {
+      destination: "threads:" + handle,
+      text: "draft",
+    });
+    assert.ok("manual" in preview && preview.manual);
+  }
   assert.equal(calls.length, 0);
   const draft = await preparePost("owner", {
     destination: "instagram:elz.ming",

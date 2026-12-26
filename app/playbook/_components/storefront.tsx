@@ -30,11 +30,6 @@ const STACK_DEFAULTS: { slot: string; body: string; anchor: number }[] = [
     anchor: 4900,
   },
   {
-    slot: "Personalised reading order",
-    body: "Archetype-based path from the /quiz — start where it lands for you.",
-    anchor: 1900,
-  },
-  {
     slot: "AI Employee prompt pack",
     body: "Starter templates drawn from the whatelzai artifacts. Copy, adapt, ship.",
     anchor: 2900,
@@ -54,13 +49,7 @@ export default async function PlaybookPage() {
         <h1 className="text-3xl font-semibold">
           The Playbook is being prepared.
         </h1>
-        <p className="mt-4 text-zinc-600">
-          Check back shortly — or{" "}
-          <Link href="/quiz/what-kind-of-solopreneur" className="underline">
-            take the quiz
-          </Link>{" "}
-          in the meantime.
-        </p>
+        <p className="mt-4 text-zinc-600">Check back shortly.</p>
       </main>
     );
   }

@@ -3,12 +3,10 @@ import {
   getProvocationContent,
   getPovContent,
   getTrackRecordContent,
-  getTrainingOfferContent,
 } from "@/lib/landing-content";
 import { ProvocationForm } from "./forms/ProvocationForm";
 import { PovForm } from "./forms/PovForm";
 import { TrackRecordForm } from "./forms/TrackRecordForm";
-import { TrainingOfferForm } from "./forms/TrainingOfferForm";
 
 export const metadata: Metadata = {
   title: "Landing content — whatelz.ai Admin",
@@ -17,11 +15,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminLandingPage() {
-  const [provocation, pov, trackRecord, trainingOffer] = await Promise.all([
+  const [provocation, pov, trackRecord] = await Promise.all([
     getProvocationContent(),
     getPovContent(),
     getTrackRecordContent(),
-    getTrainingOfferContent(),
   ]);
 
   return (
@@ -34,7 +31,7 @@ export default async function AdminLandingPage() {
           Homepage content
         </h1>
         <p className="mt-1 text-sm text-zinc-500">
-          Edit the four homepage sections. Wrap yellow words in{" "}
+          Edit the three homepage sections. Wrap yellow words in{" "}
           <code className="font-mono text-xs text-zinc-700">
             {"{{accent:foo}}"}
           </code>
@@ -47,7 +44,6 @@ export default async function AdminLandingPage() {
       <ProvocationForm initial={provocation} />
       <PovForm initial={pov} />
       <TrackRecordForm initial={trackRecord} />
-      <TrainingOfferForm initial={trainingOffer} />
     </div>
   );
 }

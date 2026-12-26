@@ -36,7 +36,7 @@ export default function AIBusinessPage() {
   return (
     <AdminArea
       title="Events & resources"
-      description="Events, relationships and paid offers."
+      description="Events, relationships and resources."
       intro={
         <Suspense fallback={<WorkspaceFocusLoading />}>
           <WorkspaceFocus lane="ai-business" />
@@ -102,11 +102,6 @@ export default function AIBusinessPage() {
               href: "/admin/playbook",
               label: "The playbook",
               description: "View your digital product.",
-            },
-            {
-              href: "/admin/services",
-              label: "Offers & services",
-              description: "Your paid offers.",
             },
           ],
         },

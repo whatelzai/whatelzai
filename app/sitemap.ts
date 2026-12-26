@@ -8,7 +8,6 @@ import { listLeadership } from "@/lib/leadership";
 import { listMentorship } from "@/lib/mentorship";
 import { listPublicTestimonials, testimonialSlug } from "@/lib/testimonials";
 import { loadPublicEvents } from "@/lib/public-events/catalog-server";
-import { listQuizzes } from "@/lib/quizzes";
 
 const SITE_URL = "https://whatelz.ai";
 
@@ -122,12 +121,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     },
     {
-      url: `${SITE_URL}/quiz`,
-      lastModified: now,
-      changeFrequency: "weekly",
-      priority: 0.85,
-    },
-    {
       url: `${SITE_URL}/contact`,
       lastModified: now,
       changeFrequency: "yearly",
@@ -143,7 +136,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     leadership,
     mentorship,
     testimonials,
-    quizzes,
   ] = await Promise.all([
     safe(() => listProjects(true)),
     safe(() => getAllPosts(false)),
@@ -152,7 +144,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     safe(() => listLeadership(true)),
     safe(() => listMentorship(true)),
     safe(() => listPublicTestimonials()),
-    safe(() => listQuizzes(true)),
   ]);
 
   const dynamicEntries: Entry[] = [
@@ -210,14 +201,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         lastModified: t.updated_at ? new Date(t.updated_at) : now,
         changeFrequency: "yearly",
         priority: 0.6,
-      }),
-    ),
-    ...quizzes.map(
-      (q): Entry => ({
-        url: `${SITE_URL}/quiz/${q.slug}`,
-        lastModified: q.updated_at ? new Date(q.updated_at) : now,
-        changeFrequency: "monthly",
-        priority: 0.8,
       }),
     ),
   ];

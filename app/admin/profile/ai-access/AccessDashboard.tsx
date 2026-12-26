@@ -167,7 +167,7 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
           {filter === "Elevated" && (
             <p className="mt-2 text-sm text-zinc-600">
               These sessions have full owner access or extra permissions such as
-              deleting content or sending newsletters.
+              deleting content or publishing posts.
             </p>
           )}
           <div role="status" className="text-sm empty:hidden py-3">

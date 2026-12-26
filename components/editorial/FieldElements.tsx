@@ -98,8 +98,8 @@ export function ContinueExploring() {
             <Link href="/playbook">
               Open the playbook <span>↗</span>
             </Link>
-            <Link href="/this-week">
-              Follow the journey <span>↗</span>
+            <Link href="/events">
+              Upcoming events <span>↗</span>
             </Link>
           </div>
         </div>

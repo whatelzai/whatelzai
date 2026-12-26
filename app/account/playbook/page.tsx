@@ -63,14 +63,7 @@ export default async function AccountPlaybookPage() {
             Reading order tuned for{" "}
             <span className="font-medium text-zinc-700">{archetype}</span>.
           </p>
-        ) : (
-          <p className="mt-2 text-sm text-zinc-500">
-            Take the quiz for a reading order tuned to you.{" "}
-            <Link href="/quiz/what-kind-of-solopreneur" className="underline">
-              Take the quiz →
-            </Link>
-          </p>
-        )}
+        ) : null}
       </header>
 
       <Link href="/playbook/read" className="field-button mb-8">

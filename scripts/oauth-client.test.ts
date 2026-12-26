@@ -78,27 +78,25 @@ test("consent explains the effects of bundled write access", () => {
   const lines = describeGrant([
     "docs:write",
     "dashboard:write",
-    "quiz:manage",
+    "reports:write",
     "blog:publish",
   ]);
-  assert.ok(
-    lines.includes("Delete documents, dashboard cards, and quiz items."),
-  );
+  assert.ok(lines.includes("Delete documents and dashboard cards."));
   assert.ok(lines.includes("Publish blog posts."));
 });
 
 test("broader requests still show consequential permissions up front", () => {
   assert.deepEqual(summarizeGrant(consentScopes), [
     "View and edit WhatELZ content.",
-    "View private Reel source videos and download links, subscriber details, and quiz responses.",
+    "View private Reel source videos and download links.",
     "Publish blog posts.",
-    "Delete documents, dashboard cards, and quiz items.",
+    "Delete documents and dashboard cards.",
   ]);
   assert.deepEqual(
     summarizeGrant(consentScopes.filter((s) => s.endsWith(":read"))),
     [
       "View WhatELZ content.",
-      "View private Reel source videos and download links and subscriber details.",
+      "View private Reel source videos and download links.",
     ],
   );
 });
@@ -129,10 +127,10 @@ test("only a bound ChatGPT callback admits personal scopes, within consent", () 
     "https://chatgpt.com/connector/oauth/abc-123",
     "https://chatgpt.com/connector_platform_oauth_redirect",
   ]) {
-    assert.deepEqual(
-      mcpAccess(mcpGrant(scopes, redirect)).scopes,
-      scopes.slice(0, 3),
-    );
+    assert.deepEqual(mcpAccess(mcpGrant(scopes, redirect)).scopes, [
+      ...scopes.slice(0, 3),
+      "reports:read",
+    ]);
   }
   const legacy = mcpAccess(["*"]);
   assert.ok(legacy.scopes.includes("reels:read"));

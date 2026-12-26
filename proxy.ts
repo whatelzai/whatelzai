@@ -26,6 +26,17 @@ export default async function proxy(req: NextRequest) {
     (route.surface === "app" && isAdminRequest("app", path))
   )
     return new NextResponse(null, { status: 404 });
+  // Retired surfaces. Keep unsubscribe and purchased book access available.
+  const retired = path.replace(/^\/admin(?=\/)/, "");
+  if (
+    /^\/(quiz|quizzes|newsletter|this-week|services|offers)(\/|$)/.test(
+      retired,
+    ) ||
+    (/^\/api\/(?:admin\/)?(?:quiz|newsletter)(?:\/|$)/.test(path) &&
+      !path.startsWith("/api/newsletter/unsubscribe/"))
+  ) {
+    return new NextResponse(null, { status: 410 });
+  }
   if (route.redirect) {
     const destination = new URL(route.redirect);
     destination.search = req.nextUrl.search;

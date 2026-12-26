@@ -10,36 +10,28 @@ import {
 // explicit label here before a client can request them through OAuth.
 const actions: Record<string, Record<string, string>> = {
   View: {
+    "reports:read": "NM Business reports",
     "reels:read": "private Reel source videos and download links",
     "docs:read": "documents",
     "dashboard:read": "dashboard cards",
     "sections:read": "website sections",
     "blog:read": "blog posts",
-    "newsletter:read": "newsletters",
-    "newsletter:subscribers:read": "subscriber details",
-    "services:read": "services",
     "testimonials:read": "testimonials",
     "events:read": "events",
     "hackathons:read": "hackathons",
-    "offers:read": "offers",
     "system:read": "system metrics",
-    "quiz:read": "quizzes",
-    "quiz:manage": "quiz responses",
   },
   Edit: {
+    "reports:write": "NM Business reports (create only)",
     "docs:write": "documents",
     "dashboard:write": "dashboard cards",
     "sections:write": "website sections",
     "blog:write": "blog posts",
-    "newsletter:write": "newsletter drafts",
-    "services:write": "services",
     "testimonials:write": "testimonials",
-    "quiz:manage": "quizzes",
   },
   Delete: {
     "docs:write": "documents",
     "dashboard:write": "dashboard cards",
-    "quiz:manage": "quiz items",
   },
   Publish: { "blog:publish": "blog posts" },
   Feature: { "testimonials:feature": "testimonials" },
@@ -82,12 +74,7 @@ export function summarizeGrant(grant: string[]): string[] {
   const canView = grant.some((s) => s in actions.View);
   const canEdit = grant.some((s) => s in actions.Edit);
   const verb = canView && canEdit ? "View and edit" : canEdit ? "Edit" : "View";
-  const sensitive = grant.filter(
-    (s) =>
-      s === "newsletter:subscribers:read" ||
-      s === "reels:read" ||
-      s === "quiz:manage",
-  );
+  const sensitive = grant.filter((s) => s === "reels:read");
   return [
     verb + " WhatELZ content.",
     ...describeActions(sensitive, "View"),

@@ -868,6 +868,7 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   let writes = 0;
   const route = load(file, {
     ...mocks,
+    "@/lib/nm-mcp": await import("../lib/nm-mcp"),
     "@/lib/mcp-compact": await import("../lib/mcp-compact"),
     "@/lib/auth/scopes": await import("../lib/auth/scopes"),
     "@/lib/auth/ai-access": aiAccess,
@@ -961,7 +962,7 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     -32602,
   );
   assert.equal(
-    content(await call("discover", { query: "newsletter", limit: 1 })).matches
+    content(await call("discover", { query: "events", limit: 1 })).matches
       .length,
     1,
   );

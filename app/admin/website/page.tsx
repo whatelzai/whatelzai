@@ -11,7 +11,6 @@ const STATIC_ROUTES = [
   { path: "/channels", title: "Channels", edit: null },
   { path: "/contact", title: "Contact", edit: null },
   { path: "/projects", title: "Projects", edit: null },
-  { path: "/services", title: "Services", edit: null },
 ];
 
 export default async function WebsitePage() {

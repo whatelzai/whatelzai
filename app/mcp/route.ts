@@ -32,63 +32,33 @@ import {
 } from "@/lib/dashboard-cards";
 import {
   listPublicTestimonials,
-  listAllTestimonials,
   getTestimonial,
   setTestimonialHeadline,
   setTestimonialFeatured,
   setTestimonialKeywords,
   getAggregateKeywords,
 } from "@/lib/testimonials";
-import { listActiveOffers } from "@/lib/offers";
+
 import { listHackathons } from "@/lib/hackathons";
 import { listServiceEvents } from "@/lib/service-events";
 import {
   listLandingSections,
   getLandingSection,
   upsertLandingSection,
-  type SectionKey,
 } from "@/lib/landing-content";
-import {
-  listServices,
-  getServiceBySlug,
-  upsertService,
-  deleteService,
-  type Service,
-} from "@/lib/services";
-import {
-  listIssues,
-  getIssueBySlug,
-  createIssue,
-  updateIssue,
-  sendIssue,
-  listSubscribers,
-  subscriberStats,
-  addDistribution,
-  listDistributions,
-  subscribe,
-  importSubscribers,
-  removeSubscriberByEmail,
-  type DistributionPlatform,
-  type ImportSubscriberRow,
-} from "@/lib/newsletter";
 import { getSelfMetrics } from "@/lib/cockpit-self";
 import { fetchRemoteWidgets } from "@/lib/cockpit";
+import { publicQuote, destinations } from "@/lib/nm-mcp";
 import {
-  listQuizzes,
-  getQuizBySlug,
-  listAttempts as listQuizAttempts,
-  attemptStats as quizAttemptStats,
-  quizCreate,
-  quizUpdate,
-  questionCreate,
-  questionUpdate,
-  questionDelete,
-  choiceCreate,
-  choiceUpdate,
-  choiceDelete,
-  archetypeUpsert,
-} from "@/lib/quizzes";
-
+  communityOverview,
+  writeReport,
+  readReports,
+} from "@/lib/nm-mcp-server";
+function activeSection(key: unknown) {
+  if (key !== "provocation" && key !== "pov" && key !== "track_record")
+    throw Error("Unknown section");
+  return key;
+}
 type ToolArgs = Record<string, unknown>;
 
 const TOOLS: Record<
@@ -182,7 +152,7 @@ const TOOLS: Record<
 
   // Testimonials — pure-data reads. Server never summarises or drafts.
   "testimonials.list_public": async () => listPublicTestimonials(),
-  "testimonials.list_all": async () => listAllTestimonials(),
+  "testimonials.list_all": async () => listPublicTestimonials(),
   "testimonials.get": (a) => getTestimonial(a.id as string),
   "testimonials.set_headline": (a) =>
     setTestimonialHeadline(a.id as string, a.headline as string),
@@ -193,89 +163,19 @@ const TOOLS: Record<
   "testimonials.aggregate_keywords": (a) =>
     getAggregateKeywords((a.limit as number | undefined) ?? 5),
 
-  // Services catalogue — the /services surface. `services.upsert` is the
-  // primary way to edit complex nested pricing (founding block, tiers).
-  "services.list_all": async () => listServices(false),
-  "services.get_by_slug": (a) => getServiceBySlug(a.slug as string),
-  "services.upsert": (a) =>
-    upsertService(
-      a.fields as Partial<Service> & {
-        slug: string;
-        name: string;
-        category: string;
-      },
-    ),
-  "services.delete": async (a) => {
-    await deleteService(a.id as string);
-    return { ok: true };
-  },
-
-  // Homepage landing sections — chat-driven text edits. Section keys:
-  // 'provocation', 'pov', 'track_record', 'training_offer' (which is now
-  // the coaching + founding cohort section despite the legacy name).
-  "landing.list_sections": async () => listLandingSections(),
-  "landing.get_section": (a) => getLandingSection(a.key as SectionKey),
+  "landing.list_sections": async () =>
+    (await listLandingSections()).filter((r) => r.key !== "training_offer"),
+  "landing.get_section": (a) => getLandingSection(activeSection(a.key)),
   "landing.update_section": async (a) => {
-    await upsertLandingSection(a.key as SectionKey, a.body);
+    await upsertLandingSection(activeSection(a.key), a.body);
     return { ok: true };
   },
 
-  // Offers + hackathons + events — read-only surfaces for briefings.
-  "offers.list_active": async () => listActiveOffers(),
   "hackathons.list": async (a) =>
     listHackathons((a.published_only as boolean | undefined) ?? true),
   "service_events.list": async () => listServiceEvents(),
 
   // Newsletter — What ELZ This Week? Compose, send, log distributions.
-  "newsletter.list_issues": async (a) =>
-    listIssues((a.include_draft as boolean | undefined) ?? false),
-  "newsletter.get_issue": (a) => getIssueBySlug(a.slug as string),
-  "newsletter.create_issue": (a) =>
-    createIssue({
-      slug: a.slug as string,
-      title: a.title as string,
-      subtitle: a.subtitle as string | undefined,
-      summary: a.summary as string | undefined,
-      content: a.content as string,
-    }),
-  "newsletter.update_issue": (a) =>
-    updateIssue(a.id as string, {
-      slug: a.slug as string | undefined,
-      title: a.title as string | undefined,
-      subtitle: a.subtitle as string | null | undefined,
-      summary: a.summary as string | null | undefined,
-      content: a.content as string | undefined,
-    }),
-  "newsletter.send_issue": async (a) => sendIssue(a.id as string),
-  "newsletter.list_subscribers": async () => listSubscribers("confirmed"),
-  "newsletter.subscriber_stats": async () => subscriberStats(),
-  "newsletter.add_subscriber": (a) =>
-    subscribe({
-      email: a.email as string,
-      name: a.name as string | undefined,
-      source: (a.source as string | undefined) ?? "manual",
-    }),
-  "newsletter.import_subscribers": (a) =>
-    importSubscribers(
-      (a.subscribers as ImportSubscriberRow[] | undefined) ?? [],
-      (a.source as string | undefined) ?? "import",
-    ),
-  "newsletter.remove_subscriber": (a) =>
-    removeSubscriberByEmail(
-      a.email as string,
-      (a.hard as boolean | undefined) ?? false,
-    ),
-  "newsletter.list_distributions": (a) =>
-    listDistributions(a.issue_id as string),
-  "newsletter.add_distribution": (a) =>
-    addDistribution({
-      issue_id: a.issue_id as string,
-      platform: a.platform as DistributionPlatform,
-      external_url: a.external_url as string | undefined,
-      published_at: a.published_at as string | undefined,
-      notes: a.notes as string | undefined,
-    }),
-
   // Command Center snapshot — same data the /admin/command-center page renders.
   // scope: 'self' (default) returns whatelz.ai only. 'all' includes EMDEE
   // owner metrics using the server-side token.
@@ -294,80 +194,47 @@ const TOOLS: Record<
     };
   },
 
-  // quiz
-  "quiz.list": async () => listQuizzes(true),
-  "quiz.get_by_slug": (a) => getQuizBySlug(a.slug as string),
-  "quiz.list_attempts": (a) =>
-    listQuizAttempts({
-      quiz_slug: a.quiz_slug as string | undefined,
-      limit: a.limit as number | undefined,
-    }),
-  "quiz.attempt_stats": (a) => quizAttemptStats(a.quiz_slug as string),
-  "quiz.create": (a) =>
-    quizCreate({
-      slug: a.slug as string,
-      title: a.title as string,
-      subtitle: a.subtitle as string | null | undefined,
-      intro_md: a.intro_md as string | null | undefined,
-      published: a.published as boolean | undefined,
-    }),
-  "quiz.update": (a) =>
-    quizUpdate({
-      slug: a.slug as string,
-      title: a.title as string | undefined,
-      subtitle: a.subtitle as string | null | undefined,
-      intro_md: a.intro_md as string | null | undefined,
-      cta_label: a.cta_label as string | undefined,
-      published: a.published as boolean | undefined,
-    }),
-  "quiz.question_create": (a) =>
-    questionCreate({
-      quiz_slug: a.quiz_slug as string,
-      sort_order: a.sort_order as number,
-      prompt: a.prompt as string,
-      helper_md: a.helper_md as string | null | undefined,
-    }),
-  "quiz.question_update": (a) =>
-    questionUpdate({
-      id: a.id as string,
-      sort_order: a.sort_order as number | undefined,
-      prompt: a.prompt as string | undefined,
-      helper_md: a.helper_md as string | null | undefined,
-    }),
-  "quiz.question_delete": (a) => questionDelete(a.id as string),
-  "quiz.choice_create": (a) =>
-    choiceCreate({
-      question_id: a.question_id as string,
-      sort_order: a.sort_order as number,
-      label: a.label as string,
-      archetype_weights: a.archetype_weights as Record<string, number>,
-    }),
-  "quiz.choice_update": (a) =>
-    choiceUpdate({
-      id: a.id as string,
-      sort_order: a.sort_order as number | undefined,
-      label: a.label as string | undefined,
-      archetype_weights: a.archetype_weights as
-        | Record<string, number>
-        | undefined,
-    }),
-  "quiz.choice_delete": (a) => choiceDelete(a.id as string),
-  "quiz.archetype_upsert": (a) =>
-    archetypeUpsert({
-      quiz_slug: a.quiz_slug as string,
-      key: a.key as string,
-      name: a.name as string,
-      sort_order: a.sort_order as number | undefined,
-      one_line: a.one_line as string,
-      full_report_md: a.full_report_md as string | null | undefined,
-      ebook_url: a.ebook_url as string | null | undefined,
-      ebook_label: a.ebook_label as string | undefined,
-    }),
-
+  "community.overview": async () => communityOverview(),
+  "reports.create": async (a) => writeReport(a),
+  "reports.list": async () => readReports(),
   describe_tools: async () => ({ tools: TOOL_SCHEMAS }),
 };
 
 const TOOL_SCHEMAS = [
+  {
+    name: "community.overview",
+    description:
+      "Community calendar in Singapore time, registration and check-in totals, plus aggregate event feedback. Never invite to unverified or closed sessions. Null means unavailable or suppressed.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "reports.create",
+    description:
+      "Save a new private NM Business report for the owner. Never include personal identifiers. Does not publish, edit or delete.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["title", "body_markdown"],
+      properties: {
+        title: { type: "string", maxLength: 160 },
+        body_markdown: { type: "string", maxLength: 16000 },
+      },
+    },
+  },
+  {
+    name: "reports.list",
+    description: "Read the latest 20 NM Business reports only.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+
   {
     name: "reels.list_clips",
     description:
@@ -388,19 +255,14 @@ const TOOL_SCHEMAS = [
   {
     name: "social_prepare_post",
     description:
-      "Prepare a destination-specific post for owner review. Xiaohongshu returns a manual draft.",
+      "Prepare a destination-specific post for owner review. Unlinked Threads destinations and Xiaohongshu return manual drafts.",
     inputSchema: {
       type: "object",
       required: ["destination", "text"],
       properties: {
         destination: {
           type: "string",
-          enum: [
-            "instagram:elz.ming",
-            "instagram:whatelz.ai",
-            "threads:elz.ming",
-            "xiaohongshu",
-          ],
+          enum: [...destinations],
         },
         text: { type: "string" },
         imageUrl: {
@@ -648,19 +510,19 @@ const TOOL_SCHEMAS = [
   {
     name: "testimonials.list_public",
     description:
-      "Read all published + approved testimonials (the ones live on the site). Includes quote, author info, category, socials, outcome tag.",
+      "Read all published + approved testimonials (the ones live on the site). Returns public quotes and keywords without contact or moderation data.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "testimonials.list_all",
     description:
-      "Read every testimonial regardless of status (incomplete/pending/approved/rejected). Includes draft and moderation state — use for briefings on what needs Edmund's attention.",
+      "Compatibility alias for published, approved testimonial excerpts.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "testimonials.get",
     description:
-      "Read one testimonial by id — returns full context including all quote_answers and admin/improvement notes.",
+      "Read one testimonial by id — only public, approved excerpts are returned.",
     inputSchema: {
       type: "object",
       required: ["id"],
@@ -727,74 +589,9 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "services.list_all",
-    description:
-      "List every service (published + unpublished). Includes full pricing + founding block + deliverables + status. Sort by sort_order ascending, nullsFirst=false.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "services.get_by_slug",
-    description:
-      "Fetch one service by slug (e.g. 'ai-mentor-1-1'). Returns null if not found.",
-    inputSchema: {
-      type: "object",
-      required: ["slug"],
-      properties: { slug: { type: "string" } },
-    },
-  },
-  {
-    name: "services.upsert",
-    description:
-      "Create or replace a service row (upsert on slug). Pass the full fields object — id, slug, name, category are required (upsertService throws otherwise). Nested pricing shape: { currency, tiers: [{id,label,amount,unit,note?}], founding?: { expires_after_engagements?, trade?, public?, tiers: [...] } }. Use for complex pricing edits that the admin form doesn't handle well.",
-    inputSchema: {
-      type: "object",
-      required: ["fields"],
-      properties: {
-        fields: {
-          type: "object",
-          required: ["slug", "name", "category"],
-          properties: {
-            id: { type: "string" },
-            slug: { type: "string" },
-            name: { type: "string" },
-            category: { type: "string" },
-            tagline: { type: "string" },
-            description: { type: "string" },
-            audience: { type: "string" },
-            pricing_model: { type: "string" },
-            pricing: { type: "object" },
-            deliverables: { type: "array", items: { type: "string" } },
-            terms: { type: "object" },
-            cta_label: { type: "string" },
-            cta_url: { type: "string" },
-            proof: { type: "string" },
-            status: {
-              type: "string",
-              enum: ["live", "coming_soon", "private", "retired"],
-            },
-            featured: { type: "boolean" },
-            published: { type: "boolean" },
-            sort_order: { type: "integer" },
-            content: { type: "string" },
-          },
-        },
-      },
-    },
-  },
-  {
-    name: "services.delete",
-    description:
-      "Permanently remove a service row. Pass the UUID id (not slug). Irreversible — no soft-delete.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
-    },
-  },
-  {
     name: "landing.list_sections",
     description:
-      "List every landing_content row (homepage section keys + current bodies + published state). Section keys today: 'provocation', 'pov', 'track_record', 'training_offer' (which is now the coaching + founding cohort section despite the legacy name).",
+      "List every landing_content row (homepage section keys + current bodies + published state). Section keys today: 'provocation', 'pov', 'track_record'.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -807,7 +604,7 @@ const TOOL_SCHEMAS = [
       properties: {
         key: {
           type: "string",
-          enum: ["provocation", "pov", "track_record", "training_offer"],
+          enum: ["provocation", "pov", "track_record"],
         },
       },
     },
@@ -822,7 +619,7 @@ const TOOL_SCHEMAS = [
       properties: {
         key: {
           type: "string",
-          enum: ["provocation", "pov", "track_record", "training_offer"],
+          enum: ["provocation", "pov", "track_record"],
         },
         body: {
           type: "object",
@@ -831,12 +628,6 @@ const TOOL_SCHEMAS = [
         },
       },
     },
-  },
-  {
-    name: "offers.list_active",
-    description:
-      "Read all active stripe_offers rows — the catalog of things for sale (memberships, cohorts, one-offs). Read-only.",
-    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "hackathons.list",
@@ -860,165 +651,6 @@ const TOOL_SCHEMAS = [
     inputSchema: { type: "object", properties: {} },
   },
   {
-    name: "newsletter.list_issues",
-    description:
-      "List newsletter issues. Defaults to sent-only; pass include_draft=true for admin views.",
-    inputSchema: {
-      type: "object",
-      properties: { include_draft: { type: "boolean", default: false } },
-    },
-  },
-  {
-    name: "newsletter.get_issue",
-    description: "Fetch a single issue by slug (any status).",
-    inputSchema: {
-      type: "object",
-      required: ["slug"],
-      properties: { slug: { type: "string" } },
-    },
-  },
-  {
-    name: "newsletter.create_issue",
-    description:
-      "Draft a new issue. issue_number is auto-assigned (max + 1). Status is 'draft' until send_issue is called.",
-    inputSchema: {
-      type: "object",
-      required: ["slug", "title", "content"],
-      properties: {
-        slug: { type: "string" },
-        title: { type: "string" },
-        subtitle: { type: "string" },
-        summary: { type: "string" },
-        content: { type: "string" },
-      },
-    },
-  },
-  {
-    name: "newsletter.update_issue",
-    description:
-      "Update fields on an existing issue. Sent issues can still be updated but the change won't be re-broadcast.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: {
-        id: { type: "string" },
-        slug: { type: "string" },
-        title: { type: "string" },
-        subtitle: { type: "string" },
-        summary: { type: "string" },
-        content: { type: "string" },
-      },
-    },
-  },
-  {
-    name: "newsletter.send_issue",
-    description:
-      "Send a draft issue to all confirmed subscribers via Resend, mark it sent, log distributions for whatelz + resend. Idempotency: fails if already sent.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
-    },
-  },
-  {
-    name: "newsletter.list_subscribers",
-    description: "List confirmed subscribers (admin-only surface).",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "newsletter.subscriber_stats",
-    description:
-      "Return { confirmed, unsubscribed, total } counts for the newsletter list.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "newsletter.add_subscriber",
-    description:
-      "Add or re-activate a subscriber. Idempotent — adding an existing email is a no-op if already confirmed, or re-activates if previously unsubscribed. Single-opt-in (confirmed_at set immediately).",
-    inputSchema: {
-      type: "object",
-      required: ["email"],
-      properties: {
-        email: { type: "string", format: "email" },
-        name: { type: "string" },
-        source: { type: "string", default: "manual" },
-      },
-    },
-  },
-  {
-    name: "newsletter.import_subscribers",
-    description:
-      "Bulk add up to 500 subscribers. Same idempotent semantics as add_subscriber. Returns { added, updated, skipped, errors[] }. Invalid emails are skipped, not aborting the batch.",
-    inputSchema: {
-      type: "object",
-      required: ["subscribers"],
-      properties: {
-        subscribers: {
-          type: "array",
-          maxItems: 500,
-          items: {
-            type: "object",
-            required: ["email"],
-            properties: {
-              email: { type: "string", format: "email" },
-              name: { type: "string" },
-            },
-          },
-        },
-        source: { type: "string", default: "import" },
-      },
-    },
-  },
-  {
-    name: "newsletter.remove_subscriber",
-    description:
-      "Remove a subscriber by email. Soft by default (sets unsubscribed_at, preserves row for audit). Pass hard=true to delete the row entirely.",
-    inputSchema: {
-      type: "object",
-      required: ["email"],
-      properties: {
-        email: { type: "string", format: "email" },
-        hard: { type: "boolean", default: false },
-      },
-    },
-  },
-  {
-    name: "newsletter.list_distributions",
-    description:
-      "List cross-post distribution rows (platform + URL + timestamp) for an issue.",
-    inputSchema: {
-      type: "object",
-      required: ["issue_id"],
-      properties: { issue_id: { type: "string" } },
-    },
-  },
-  {
-    name: "newsletter.add_distribution",
-    description:
-      "Log a cross-post URL for an issue. Upsert on (issue_id, platform). Platforms: whatelz, resend, linkedin, medium, substack, beehiiv.",
-    inputSchema: {
-      type: "object",
-      required: ["issue_id", "platform"],
-      properties: {
-        issue_id: { type: "string" },
-        platform: {
-          type: "string",
-          enum: [
-            "whatelz",
-            "resend",
-            "linkedin",
-            "medium",
-            "substack",
-            "beehiiv",
-          ],
-        },
-        external_url: { type: "string" },
-        published_at: { type: "string" },
-        notes: { type: "string" },
-      },
-    },
-  },
-  {
     name: "system.metrics",
     description:
       "Overview snapshot — same data the /admin/command-center page renders. Pass scope='self' (default) for whatelz.ai only, or scope='all' to include EMDEE owner metrics (returns { whatelz, emdee }; the remote widget carries status 'available' | 'pending' | 'error').",
@@ -1026,169 +658,6 @@ const TOOL_SCHEMAS = [
       type: "object",
       properties: {
         scope: { type: "string", enum: ["self", "all"], default: "self" },
-      },
-    },
-  },
-  {
-    name: "quiz.list",
-    description:
-      "List published quizzes. Returns array of { id, slug, title, subtitle, published, updated_at }.",
-    inputSchema: { type: "object", properties: {} },
-  },
-  {
-    name: "quiz.get_by_slug",
-    description:
-      "Fetch one quiz's full config (questions + choices + archetypes) by slug. Public read.",
-    inputSchema: {
-      type: "object",
-      required: ["slug"],
-      properties: { slug: { type: "string" } },
-    },
-  },
-  {
-    name: "quiz.list_attempts",
-    description:
-      "List recent attempts. Optional quiz_slug filter; default limit 100.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        quiz_slug: { type: "string" },
-        limit: { type: "number" },
-      },
-    },
-  },
-  {
-    name: "quiz.attempt_stats",
-    description:
-      "Funnel stats for a quiz: { started, completed, unlocked, by_archetype }.",
-    inputSchema: {
-      type: "object",
-      required: ["quiz_slug"],
-      properties: { quiz_slug: { type: "string" } },
-    },
-  },
-  {
-    name: "quiz.create",
-    description: "Create a new quiz.",
-    inputSchema: {
-      type: "object",
-      required: ["slug", "title"],
-      properties: {
-        slug: { type: "string" },
-        title: { type: "string" },
-        subtitle: { type: "string" },
-        intro_md: { type: "string" },
-        published: { type: "boolean" },
-      },
-    },
-  },
-  {
-    name: "quiz.update",
-    description: "Update a quiz by slug.",
-    inputSchema: {
-      type: "object",
-      required: ["slug"],
-      properties: {
-        slug: { type: "string" },
-        title: { type: "string" },
-        subtitle: { type: "string" },
-        intro_md: { type: "string" },
-        cta_label: { type: "string" },
-        published: { type: "boolean" },
-      },
-    },
-  },
-  {
-    name: "quiz.question_create",
-    description: "Add a question to a quiz.",
-    inputSchema: {
-      type: "object",
-      required: ["quiz_slug", "sort_order", "prompt"],
-      properties: {
-        quiz_slug: { type: "string" },
-        sort_order: { type: "number" },
-        prompt: { type: "string" },
-        helper_md: { type: "string" },
-      },
-    },
-  },
-  {
-    name: "quiz.question_update",
-    description: "Update a question by id.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: {
-        id: { type: "string" },
-        sort_order: { type: "number" },
-        prompt: { type: "string" },
-        helper_md: { type: "string" },
-      },
-    },
-  },
-  {
-    name: "quiz.question_delete",
-    description: "Delete a question (cascades to its choices).",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
-    },
-  },
-  {
-    name: "quiz.choice_create",
-    description:
-      "Add a choice to a question. archetype_weights maps archetype key → integer weight.",
-    inputSchema: {
-      type: "object",
-      required: ["question_id", "sort_order", "label", "archetype_weights"],
-      properties: {
-        question_id: { type: "string" },
-        sort_order: { type: "number" },
-        label: { type: "string" },
-        archetype_weights: { type: "object" },
-      },
-    },
-  },
-  {
-    name: "quiz.choice_update",
-    description: "Update a choice by id.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: {
-        id: { type: "string" },
-        sort_order: { type: "number" },
-        label: { type: "string" },
-        archetype_weights: { type: "object" },
-      },
-    },
-  },
-  {
-    name: "quiz.choice_delete",
-    description: "Delete a choice.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
-    },
-  },
-  {
-    name: "quiz.archetype_upsert",
-    description:
-      "Upsert an archetype for a quiz (conflict on quiz_slug + key). sort_order is the tie-breaker (lower wins).",
-    inputSchema: {
-      type: "object",
-      required: ["quiz_slug", "key", "name", "one_line"],
-      properties: {
-        quiz_slug: { type: "string" },
-        key: { type: "string" },
-        name: { type: "string" },
-        sort_order: { type: "number" },
-        one_line: { type: "string" },
-        full_report_md: { type: "string" },
-        ebook_url: { type: "string" },
-        ebook_label: { type: "string" },
       },
     },
   },
@@ -1205,6 +674,9 @@ const TOOL_SCHEMAS = [
 // satisfy narrower scopes. `initialize`, `tools/list`, and `describe_tools`
 // are introspection-only and require only a valid (any-scope) token.
 const TOOL_SCOPES: Record<string, string> = {
+  "community.overview": "events:read",
+  "reports.list": "reports:read",
+  "reports.create": "reports:write",
   "reels.list_clips": "reels:read",
   social_prepare_post: "social:prepare",
   social_publish_post: "social:publish",
@@ -1236,52 +708,23 @@ const TOOL_SCOPES: Record<string, string> = {
   "testimonials.set_keywords": "testimonials:write",
   "testimonials.set_featured": "testimonials:feature",
   // services
-  "services.list_all": "services:read",
-  "services.get_by_slug": "services:read",
-  "services.upsert": "services:write",
-  "services.delete": "services:delete",
   // landing sections
   "landing.list_sections": "sections:read",
   "landing.get_section": "sections:read",
   "landing.update_section": "sections:write",
   // read-only surfaces
-  "offers.list_active": "offers:read",
   "hackathons.list": "hackathons:read",
   "service_events.list": "events:read",
   // newsletter
-  "newsletter.list_issues": "newsletter:read",
-  "newsletter.get_issue": "newsletter:read",
-  "newsletter.create_issue": "newsletter:write",
-  "newsletter.update_issue": "newsletter:write",
-  "newsletter.send_issue": "newsletter:send",
-  "newsletter.list_subscribers": "newsletter:subscribers:read",
-  "newsletter.subscriber_stats": "newsletter:subscribers:read",
-  "newsletter.add_subscriber": "newsletter:subscribers:manage",
-  "newsletter.import_subscribers": "newsletter:subscribers:manage",
-  "newsletter.remove_subscriber": "newsletter:subscribers:manage",
-  "newsletter.list_distributions": "newsletter:read",
-  "newsletter.add_distribution": "newsletter:write",
   // command center
   "system.metrics": "system:read",
   // quiz
-  "quiz.list": "quiz:read",
-  "quiz.get_by_slug": "quiz:read",
-  "quiz.list_attempts": "quiz:manage",
-  "quiz.attempt_stats": "quiz:manage",
-  "quiz.create": "quiz:manage",
-  "quiz.update": "quiz:manage",
-  "quiz.question_create": "quiz:manage",
-  "quiz.question_update": "quiz:manage",
-  "quiz.question_delete": "quiz:manage",
-  "quiz.choice_create": "quiz:manage",
-  "quiz.choice_update": "quiz:manage",
-  "quiz.choice_delete": "quiz:manage",
-  "quiz.archetype_upsert": "quiz:manage",
 };
 
 // Verbs whose success we push to audit_log. Reads are omitted — audit is
 // meant for "who changed what" not "who read what."
 const WRITE_VERBS = new Set([
+  "reports.create",
   "social_prepare_post",
   "social_publish_post",
   "create_section",
@@ -1298,25 +741,7 @@ const WRITE_VERBS = new Set([
   "testimonials.set_headline",
   "testimonials.set_keywords",
   "testimonials.set_featured",
-  "services.upsert",
-  "services.delete",
   "landing.update_section",
-  "newsletter.create_issue",
-  "newsletter.update_issue",
-  "newsletter.send_issue",
-  "newsletter.add_distribution",
-  "newsletter.add_subscriber",
-  "newsletter.import_subscribers",
-  "newsletter.remove_subscriber",
-  "quiz.create",
-  "quiz.update",
-  "quiz.question_create",
-  "quiz.question_update",
-  "quiz.question_delete",
-  "quiz.choice_create",
-  "quiz.choice_update",
-  "quiz.choice_delete",
-  "quiz.archetype_upsert",
 ]);
 
 function unauthorized(req: NextRequest, message: string) {
@@ -1457,7 +882,7 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const result =
+      let result =
         name === "describe_tools"
           ? {
               tools: TOOL_SCHEMAS.filter(
@@ -1469,6 +894,14 @@ export async function POST(req: NextRequest) {
             }
           : await handler(args, token.user_id);
 
+      if (
+        name.startsWith("testimonials.") &&
+        name !== "testimonials.aggregate_keywords"
+      ) {
+        result = Array.isArray(result)
+          ? result.map(publicQuote).filter(Boolean)
+          : publicQuote(result);
+      }
       if (WRITE_VERBS.has(name)) {
         void recordAudit({
           tokenId: token.id,

@@ -58,7 +58,7 @@ export function TokensAdmin({ initialTokens }: { initialTokens: TokenRow[] }) {
   async function handleRotate(id: string, name: string) {
     if (
       !confirm(
-        `Rotate "${name}" to safe scopes?\n\nThis will:\n  • Immediately revoke the current token (any client using it will 401).\n  • Issue a NEW token with SAFE_DEFAULT_SCOPES only (docs:read, newsletter:read/write, testimonials:read, dashboard:read/write).\n\nCopy the new token from the amber panel and update whichever client was using the old one.`,
+        `Rotate "${name}" to safe scopes?\n\nThis will:\n  • Immediately revoke the current token (any client using it will 401).\n  • Issue a NEW token with SAFE_DEFAULT_SCOPES only (docs:read, events:read, reports:read/write, testimonials:read, dashboard:read/write).\n\nCopy the new token from the amber panel and update whichever client was using the old one.`,
       )
     )
       return;
