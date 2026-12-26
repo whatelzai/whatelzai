@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Buddy } from "./Buddy";
 import { Spotlight } from "./Spotlight";
 import { publicEventNow } from "@/lib/public-events/catalog-server";
 import Link from "next/link";
@@ -64,45 +64,72 @@ export function Join({ event }: { event: CommunitySession }) {
 export function HomeEvents() {
   const next = nextCommunitySessions(publicEventNow());
   return (
-    <main className="g-page">
+    <main className="g-page g-home">
       <div className="spot-wrap">
         <Spotlight events={next} />
-        <figure className="past-image">
-          <Image
-            src="/images/events/workshop-november.webp"
-            width={960}
-            height={1280}
-            sizes="(max-width:800px) 95vw, 500px"
-            priority
-            alt="The workshop presenter speaking into a headset"
-          />
-          <figcaption>
-            Money Mindset × AI Skillset · 12 November 2026
-          </figcaption>
-        </figure>
       </div>
       <section id="gatherings">
-        <h2>Three ways to join us</h2>
-        <div className="g-grid">
-          {keys.map((k) => (
-            <article key={k}>
-              <Link className="g-cover" href={"/events/" + gatherings[k].slug}>
+        <header>
+          <h2>Pick your kind of day.</h2>
+          <Link className="g-more" href="/events">
+            All dates <ArrowUpRight size={18} />
+          </Link>
+        </header>
+        <div className="chapter-stack">
+          {keys.map((k, i) => {
+            const s = gatherings[k];
+            return (
+              <Link
+                key={k}
+                className="chapter"
+                data-pose={k}
+                href={"/events/" + s.slug}
+                style={{ top: 104 + i * 64 }}
+              >
+                <div>
+                  <strong>
+                    {s.day} · {s.timeLabel}
+                  </strong>
+                  <h3>{s.label}</h3>
+                  <p>
+                    {k === "running"
+                      ? "A run around Bishan and an open invitation to supper. Come solo and meet someone to run with next week."
+                      : k === "training"
+                        ? "Bring a question to free AI Sharing or a laptop to hands-on training. We’ll try it together in Paya Lebar."
+                        : "An unhurried morning under the trees. Bring a book and breakfast. Read quietly, then swap recommendations."}
+                  </p>
+                  <span className="g-more">
+                    Explore {s.label} <ArrowUpRight size={19} />
+                  </span>
+                </div>
                 <Scene activity={k} />
-                <h3>
-                  {gatherings[k].label}
-                  <ArrowUpRight aria-hidden />
-                </h3>
-                <p>
-                  {gatherings[k].day} · {gatherings[k].venue}
-                </p>
               </Link>
-            </article>
-          ))}
+            );
+          })}
         </div>
       </section>
-      <Link className="g-more" href="/events">
-        View the calendar →
-      </Link>
+      <section className="host-note">
+        <div>
+          <Buddy pose="books" />
+          <h2>Why I host these.</h2>
+        </div>
+        <div>
+          <p>I want to make 100 new friends in Singapore.</p>
+          <p>
+            I could ask a stranger to meet for coffee. But I’d rather ask what
+            they’re reading, where they run, or what they’ve managed to get a
+            bot to do.
+          </p>
+          <p>
+            So I’ve put all three on my calendar. Come along, even if you don’t
+            know anyone yet.
+          </p>
+          <strong>Edmund Lin</strong>
+          <Link className="g-more" href="/about">
+            More about me <ArrowUpRight size={18} />
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }
@@ -111,7 +138,7 @@ export function Series({ activity }: { activity: Activity }) {
     c = copy[activity],
     e = nextCommunitySessions(publicEventNow()).find((e) => e.key === activity);
   return (
-    <main className="g-page">
+    <main className="g-page g-series" data-pose={activity}>
       <section className="g-feature">
         <div>
           <div className="g-series-name">
@@ -137,7 +164,10 @@ export function Series({ activity }: { activity: Activity }) {
             <p>New dates coming soon.</p>
           )}
         </div>
-        <Scene activity={activity} />
+        <div className="series-art">
+          <Scene activity={activity} />
+          <Buddy pose={activity} />
+        </div>
       </section>
       <div className="g-grid">
         {[

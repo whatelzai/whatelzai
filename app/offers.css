@@ -898,3 +898,28 @@
     gap: 4px;
   }
 }
+
+.editorial-header.focused-header,
+.focused-footer .footer-wordmark {
+  border-bottom: 0;
+}
+.focused-footer .footer-bottom {
+  font:
+    400 14px/1.5 var(--font-geist-sans),
+    sans-serif;
+  letter-spacing: normal;
+}
+.focused-header .primary-nav a[href="/events"] {
+  padding: 11px 18px;
+  background: var(--brand-ink);
+  color: var(--paper);
+  border-radius: 10px;
+}
+.focused-header .primary-nav a[href="/events"]:hover {
+  background: #354270;
+}
+@media (max-width: 700px) {
+  .focused-header .primary-nav a[href="/events"] {
+    padding: 8px 10px;
+  }
+}

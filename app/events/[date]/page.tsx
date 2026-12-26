@@ -1,7 +1,7 @@
 import CatalogPage from "@/components/events/CatalogPage";
 import { publicEventMetadata } from "@/lib/public-events/page";
 import { Series, seriesKey } from "@/components/events/Gatherings";
-import { Scene } from "@/components/events/Scenes";
+import { Buddy } from "@/components/events/Buddy";
 import { communityById, gatherings } from "@/lib/public-events/community";
 import {
   loadPublicEvents,
@@ -89,7 +89,7 @@ export default async function Page({ params }: Props) {
       </Link>
       <div className="event-signup-grid">
         <aside className="event-signup-summary">
-          <Scene activity={e.key} />
+          <Buddy pose={e.key} />
           <div className="event-signup-summary-copy">
             <h2>{e.title}</h2>
             <p>
