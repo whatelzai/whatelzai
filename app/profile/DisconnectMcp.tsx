@@ -14,7 +14,7 @@ export async function DisconnectMcp() {
   const user = await requireAssignedUser();
   const { data, error } = await db
     .from("weos_mcp_grants")
-    .select("client_id,redirect_uri,expires_at")
+    .select("client_id,redirect_uri,expires_at,access_scope")
     .eq("user_id", user.id)
     .gt("expires_at", new Date().toISOString())
     .order("expires_at", { ascending: true });
@@ -26,8 +26,7 @@ export async function DisconnectMcp() {
         AI connections {clients.size ? "· " + clients.size : ""}
       </summary>
       <p className="mt-3 text-zinc-600">
-        Add this MCP URL in ChatGPT, Muse or another compatible AI client for
-        read-only access.
+        Add this URL in ChatGPT or Muse, then tap Connect.
       </p>
       <code className="block my-3 select-all break-all">
         https://app.whatelz.ai/mcp
@@ -41,6 +40,7 @@ export async function DisconnectMcp() {
           <div className="break-all">
             {new URL(row.redirect_uri).host}
             <p className="text-xs text-zinc-500">
+              {row.access_scope === "weos.full" ? "Beacon" : "Read only"} ·
               Expires {row.expires_at.slice(0, 10)} UTC
             </p>
           </div>

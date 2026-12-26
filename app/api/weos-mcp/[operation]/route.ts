@@ -1,3 +1,4 @@
+import { workspaceTools, parseWorkspace } from "@/lib/weos-workspace";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
@@ -37,7 +38,7 @@ async function rpc(req: Request) {
   if (!token) return unauthorized();
   const digest = hash(token);
   const { data: grant } = await grants()
-    .select("user_id,redirect_uri,client_id")
+    .select("user_id,redirect_uri,client_id,access_scope")
     .eq("token_hash", digest)
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
@@ -84,8 +85,39 @@ async function rpc(req: Request) {
       serverInfo: { name: "weOS", version: "1.0.0" },
     });
   if (method === "ping") return ok({});
-  if (method === "tools/list") return ok({ tools: [tool] });
+  const full = grant.access_scope === scope;
+  if (method === "tools/list")
+    return ok({
+      tools: full
+        ? [tool, ...workspaceTools]
+        : [
+            {
+              ...tool,
+              securitySchemes: [{ type: "oauth2", scopes: ["weos.read"] }],
+            },
+          ],
+    });
   if (method !== "tools/call") return fail(-32601, "Method not found");
+  if (full && params?.name !== tool.name) {
+    const op = parseWorkspace(params?.name, params?.arguments);
+    if (!op) return fail(-32602, "Invalid workspace action or fields");
+    const { data, error } = await db.rpc("weos_workspace", {
+      p_hash: digest,
+      p_action: op.name,
+      p_fields: op.data,
+    });
+    if (error || !data)
+      return ok({
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: "No change confirmed. Check access, linked records and latest revision with weos_find before retrying.",
+          },
+        ],
+      });
+    return ok({ content: [{ type: "text", text: JSON.stringify(data) }] });
+  }
   const parsed = args.safeParse(params?.arguments);
   if (params?.name !== tool.name || !parsed.success)
     return fail(-32602, "Invalid weOS request");
@@ -129,6 +161,7 @@ async function authorize(req: Request, secret: string) {
   const id = q.get("client_id") || "",
     uri = q.get("redirect_uri"),
     challenge = q.get("code_challenge") || "";
+  const requested = q.get("scope") || scope;
   if (
     !id ||
     !callback(uri) ||
@@ -136,7 +169,8 @@ async function authorize(req: Request, secret: string) {
     q.get("code_challenge_method") !== "S256" ||
     !/^[\w-]{43}$/.test(challenge) ||
     (q.has("resource") && q.get("resource") !== resource) ||
-    (q.get("scope") || scope) !== scope
+    ![scope, "weos.read"].includes(requested) ||
+    q.getAll("scope").length > 1
   )
     return bad();
   const name = await resolveClient(secret, id, uri);
@@ -155,12 +189,12 @@ async function authorize(req: Request, secret: string) {
     return json({ error: "access_denied" }, 403);
   const sign = (expiry: string) =>
     createHmac("sha256", secret)
-      .update(JSON.stringify([user.id, url.search, name, expiry]))
+      .update(JSON.stringify([user.id, url.search, name, requested, expiry]))
       .digest("base64url");
   if (req.method === "GET") {
     const expiry = String(Date.now() + 600000);
     return new Response(
-      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect weOS</title><main style="font:16px/1.6 system-ui;max-width:26rem;margin:12vh auto;padding:24px"><b>weOS</b><h1>Connect to weOS?</h1><p>Client name: <bdi>${escapeHtml(name)}</bdi><br>Return address: <strong style="overflow-wrap:anywhere">${escapeHtml(destination)}</strong></p><p>Client names can be self-reported. Only approve a connection you started and a return address you recognize.</p><p>${escapeHtml(user.email)}</p><p>For 30 days, this client can read Baobeis, linked HQH and HHH notes, events, products, culture and learning resources available to this account. It cannot edit records or access Admin or chat history.</p><p>Disconnect anytime in Profile.</p><form method="post"><input type="hidden" name="expiry" value="${expiry}"><input type="hidden" name="proof" value="${sign(expiry)}"><button name="decision" value="yes" style="border:0;border-radius:18px;background:#ffdf20;padding:16px;font:inherit">Allow read access</button> <button name="decision" value="no" style="padding:16px;border:0;border-radius:18px;font:inherit">Cancel</button></form></main>`,
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect weOS</title><main style="font:16px/1.6 system-ui;max-width:26rem;margin:12vh auto;padding:24px"><b>weOS</b><h1>Connect ${escapeHtml(name)}?</h1><p>${escapeHtml(user.email)} · Beacon</p><p>${requested === scope ? "Read your weOS resources and create or edit Baobeis, activities and HQH/HHH notes with your existing permissions." : "This client requested read-only access to your weOS records."}</p><p>No Admin or chat history. Disconnect in Profile anytime. Access lasts 30 days.</p><p style="overflow-wrap:anywhere">Check the return address before connecting<br><strong>${escapeHtml(destination)}</strong></p><form method="post"><input type="hidden" name="expiry" value="${expiry}"><input type="hidden" name="proof" value="${sign(expiry)}"><button name="decision" value="yes" style="border:0;border-radius:18px;background:#ffdf20;padding:16px;font:inherit">Connect</button> <button name="decision" value="no" style="padding:16px;border:0;border-radius:18px;font:inherit">Cancel</button></form></main>`,
       {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -184,6 +218,7 @@ async function authorize(req: Request, secret: string) {
     const code = opaque();
     const { error } = await grants().insert({
       code_hash: hash(code),
+      access_scope: requested,
       client_id: id,
       redirect_uri: uri,
       user_id: user.id,
@@ -217,14 +252,14 @@ async function exchange(req: Request) {
     .eq("challenge", hash(verifier))
     .is("token_hash", null)
     .gt("code_until", new Date().toISOString())
-    .select("user_id")
+    .select("user_id,access_scope")
     .maybeSingle();
   if (!data) return json({ error: "invalid_grant" }, 400);
   return json({
     access_token: token,
     token_type: "Bearer",
     expires_in: ttl,
-    scope,
+    scope: data.access_scope,
   });
 }
 
