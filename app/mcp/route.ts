@@ -35,7 +35,6 @@ import {
 } from "@/lib/dashboard-cards";
 import {
   listPublicTestimonials,
-  getTestimonial,
   setTestimonialHeadline,
   setTestimonialFeatured,
   setTestimonialKeywords,
@@ -44,6 +43,7 @@ import {
 
 import { getSelfMetrics } from "@/lib/cockpit-self";
 import { fetchRemoteWidgets } from "@/lib/cockpit";
+import { publicQuotesWithEvents } from "@/lib/event-quotes";
 import { publicQuote, destinations } from "@/lib/nm-mcp";
 import {
   communityOverview,
@@ -195,13 +195,12 @@ const TOOLS: Record<
 
   // Testimonials — pure-data reads. Server never summarises or drafts.
   "testimonials.list": async (a) => {
-    if (a.event_id === undefined) return listPublicTestimonials();
-    if (typeof a.event_id !== "string" || !a.event_id.trim())
-      throw Error("Expected a public event ID");
-    const { eventQuotes } = await import("@/lib/event-quotes");
-    return eventQuotes(a.event_id);
+    const filter = z.string().trim().min(1).optional();
+    const { event_id, id } = z
+      .strictObject({ id: filter, event_id: filter })
+      .parse(a);
+    return publicQuotesWithEvents(await listPublicTestimonials(), event_id, id);
   },
-  "testimonials.get": (a) => getTestimonial(a.id as string),
   "testimonials.update": (a) => {
     const update = testimonialUpdate.parse(a);
     if ("featured" in update)
@@ -233,7 +232,7 @@ const TOOLS: Record<
 
   "community.overview": async () => communityOverview(),
   "reports.create": async (a) => writeReport(a),
-  "reports.list": async () => readReports(),
+  "reports.list": async (a) => readReports(a),
   describe_tools: async () => ({ tools: TOOL_SCHEMAS }),
 };
 
@@ -241,7 +240,7 @@ const TOOL_SCHEMAS = [
   {
     name: "community.overview",
     description:
-      "Community events in Singapore time, registration and check-in totals, plus aggregate event feedback. Never invite to unverified or closed sessions. Null means unavailable or suppressed.",
+      "Community events in Singapore time, venue and meeting point status, SGD prices, remaining seats, check-ins and aggregate feedback. Only invite when status is registration enabled. Never infer exact locations, session dates or reasons for gaps. Null means unavailable or suppressed.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -251,7 +250,7 @@ const TOOL_SCHEMAS = [
   {
     name: "reports.create",
     description:
-      "Save a new private NM Business report for the owner. Never include personal identifiers. Does not publish, edit or delete.",
+      "Save a new private NM Business report for the owner. Never include personal identifiers. For safe retries reuse the same idempotency_key, title and body. A changed report needs a new key.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -259,15 +258,20 @@ const TOOL_SCHEMAS = [
       properties: {
         title: { type: "string", maxLength: 160 },
         body_markdown: { type: "string", maxLength: 16000 },
+        idempotency_key: { type: "string", minLength: 1, maxLength: 128 },
       },
     },
   },
   {
     name: "reports.list",
-    description: "Read the latest 20 NM Business reports only.",
+    description:
+      "Read private NM Business reports, newest first. No arguments returns the latest 20 as an array. Supply limit or cursor for {reports, next_cursor}. Stop when next_cursor is null.",
     inputSchema: {
       type: "object",
-      properties: {},
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 20 },
+        cursor: { type: "string", minLength: 1, maxLength: 160 },
+      },
       additionalProperties: false,
     },
   },
@@ -292,7 +296,7 @@ const TOOL_SCHEMAS = [
   {
     name: "social_prepare_post",
     description:
-      "Prepare a destination-specific post for owner review. Unlinked Threads destinations and Xiaohongshu return manual drafts.",
+      "Prepare only. Instagram needs a connected account and public HTTPS JPEG, max 2200 characters. Threads allows 500 characters and an optional image. Threads elz.ming and Instagram return a one-hour review ticket when connected. Other Threads accounts and Xiaohongshu return manual drafts. Nothing is published.",
     inputSchema: {
       type: "object",
       required: ["destination", "text"],
@@ -495,20 +499,14 @@ const TOOL_SCHEMAS = [
   {
     name: "testimonials.list",
     description:
-      "Read all published + approved testimonials (the ones live on the site). Returns public quotes and keywords without contact or moderation data. Filter by community session ID with event_id.",
+      "List public approved testimonials with keywords, event_id and event_title when attributed. Filter by testimonial id or returned event_id, or combine both. Always returns an array.",
     inputSchema: {
       type: "object",
-      properties: { event_id: { type: "string", minLength: 1 } },
-    },
-  },
-  {
-    name: "testimonials.get",
-    description:
-      "Read one testimonial by id — only public, approved excerpts are returned.",
-    inputSchema: {
-      type: "object",
-      required: ["id"],
-      properties: { id: { type: "string" } },
+      additionalProperties: false,
+      properties: {
+        id: { type: "string", minLength: 1 },
+        event_id: { type: "string", minLength: 1 },
+      },
     },
   },
   {
@@ -721,14 +719,9 @@ export async function POST(req: NextRequest) {
             }
           : await handler(args, token.user_id);
 
-      if (
-        name.startsWith("testimonials.") &&
-        name !== "testimonials.aggregate_keywords"
-      ) {
-        result = Array.isArray(result)
-          ? result.map(publicQuote).filter(Boolean)
-          : publicQuote(result);
-      }
+      if (name === "testimonials.update") result = publicQuote(result);
+      if (resolved.alias === "testimonials.get" && Array.isArray(result))
+        result = result[0] ?? null;
       const response = NextResponse.json({
         jsonrpc: "2.0",
         id,

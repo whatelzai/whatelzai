@@ -19,7 +19,7 @@ export const OWNER_SCOPE = "*" as const;
 
 export type ScopeResource = keyof typeof SCOPES;
 
-// Flat list of every concrete scope, e.g. 'blog:write', 'newsletter:subscribers:read'.
+// The Admin API supports more permissions than the MCP surface.
 export const ALL_SCOPES: readonly string[] = Object.entries(SCOPES).flatMap(
   ([resource, actions]) => actions.map((a) => `${resource}:${a}`),
 );
@@ -51,7 +51,7 @@ const ELEVATED_SET = new Set<string>(ELEVATED_SCOPES);
 export function isElevatedScope(scope: string): boolean {
   if (ELEVATED_SET.has(scope)) return true;
   // Any :* wildcard on a resource that has an elevated action is elevated.
-  // e.g. blog:* implies blog:publish.
+  // e.g. blog:* implies blog:delete.
   if (/^[a-z]+:\*$/.test(scope)) {
     const resource = scope.slice(0, -2);
     return ELEVATED_SCOPES.some((s) => s.startsWith(`${resource}:`));
@@ -89,41 +89,45 @@ const businessScopes = [
   "reports:write",
   "reels:read",
   "social:prepare",
-  "blog:read",
-  "blog:write",
-  "blog:publish",
-  "blog:delete",
   "testimonials:read",
   "testimonials:write",
   "testimonials:feature",
   "events:read",
 ];
+export const MCP_SCOPES: readonly string[] = [
+  "docs:read",
+  "docs:write",
+  "dashboard:read",
+  "dashboard:write",
+  "system:read",
+  ...businessScopes,
+];
+
 export function mcpAccess(stored: readonly string[]) {
   const personal = stored.includes(CHATGPT_BOUND);
+  // Apply today's policy on every request, including existing and wildcard
+  // grants. Never pass raw token metadata or retired permissions to tools.
+  const allowed = personal ? MCP_SCOPES : businessScopes;
+  const effective = allowed.filter((scope) => matchesScope(scope, stored));
   // Older dashboard grants already covered report cards. Expose only the
   // report subset, never the dashboard itself, to non-ChatGPT clients.
-  const effective = stored.filter(
-    (s) => !/^(quiz|services|offers|newsletter|sections|hackathons):/.test(s),
-  );
   for (const verb of ["read", "write"]) {
     if (
       matchesScope("dashboard:" + verb, stored) &&
-      !matchesScope("reports:" + verb, effective)
+      !effective.includes("reports:" + verb)
     )
       effective.push("reports:" + verb);
   }
   return {
     workspace: personal ? "Personal + NM Business" : "NM Business only",
-    scopes: personal
-      ? effective.filter((s) => s !== CHATGPT_BOUND)
-      : businessScopes.filter((s) => matchesScope(s, effective)),
+    scopes: effective,
   };
 }
 export function mcpGrant(requested: readonly string[], boundRedirect: string) {
-  const scopes = requested.filter(
-    (s) => ALL_SCOPES.includes(s) && !isElevatedScope(s),
+  const personal = chatGPTCallback(boundRedirect);
+  const allowed = personal ? MCP_SCOPES : businessScopes;
+  const scopes = allowed.filter(
+    (s) => requested.includes(s) && !isElevatedScope(s),
   );
-  return chatGPTCallback(boundRedirect)
-    ? [...scopes, CHATGPT_BOUND]
-    : mcpAccess(scopes.filter((s) => !s.startsWith("dashboard:"))).scopes;
+  return personal ? [...scopes, CHATGPT_BOUND] : scopes;
 }

@@ -21,7 +21,6 @@ export const TOOL_SCOPES: Record<string, string> = {
   "dashboard.upsert_card": "dashboard:write",
   "dashboard.delete_card": "dashboard:write",
   "testimonials.list": "testimonials:read",
-  "testimonials.get": "testimonials:read",
   "testimonials.aggregate_keywords": "testimonials:read",
   "testimonials.update": "testimonials:write", // 'featured' uses testimonials:feature instead
   "system.metrics": "system:read",
@@ -34,6 +33,7 @@ export const WRITE_VERBS = new Set(
 );
 
 const aliases: Record<string, string> = {
+  "testimonials.get": "testimonials.list",
   "testimonials.list_public": "testimonials.list",
   "testimonials.list_all": "testimonials.list",
   "testimonials.set_headline": "testimonials.update",

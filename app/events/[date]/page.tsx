@@ -102,12 +102,6 @@ export default async function Page({ params }: Props) {
               {e.venue}
             </p>
             <p>{e.note}</p>
-            {e.kind !== "sharing" && (
-              <p>
-                {e.key === "training" ? "Exact room" : "Exact meeting point"} to
-                be announced.
-              </p>
-            )}
             <a href={e.calendar} target="_blank" rel="noopener noreferrer">
               Add to Google Calendar ↗
             </a>

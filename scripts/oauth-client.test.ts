@@ -7,9 +7,12 @@ import {
   escapeHtml,
 } from "../lib/auth/oauth-client";
 import { mcpPath } from "../lib/mcp-host";
+import { TOOL_SCOPES } from "../lib/mcp-actions";
 import {
   ALL_SCOPES,
-  ELEVATED_SCOPES,
+  isElevatedScope,
+  mcpAccess,
+  mcpGrant,
   SAFE_DEFAULT_SCOPES,
 } from "../lib/auth/scopes";
 import {
@@ -55,6 +58,11 @@ test("consent keeps the browser origin and checks it before issuing codes", asyn
 });
 
 test("one-click permissions only include supported, named actions", () => {
+  const supported = new Set([
+    ...Object.values(TOOL_SCOPES).filter((s) => !isElevatedScope(s)),
+    "testimonials:feature", // Alternative to write when only featuring a quote.
+  ]);
+  assert.deepEqual(new Set(consentScopes), supported);
   assert.deepEqual(resolveGrant("  "), SAFE_DEFAULT_SCOPES);
   assert.deepEqual(resolveGrant("docs:*"), ["docs:read"]);
   assert.deepEqual(resolveGrant("tokens:* unknown"), []);
@@ -63,7 +71,7 @@ test("one-click permissions only include supported, named actions", () => {
     ["dashboard:read", "docs:read"],
   );
   for (const scope of ALL_SCOPES) {
-    if (ELEVATED_SCOPES.includes(scope)) {
+    if (!supported.has(scope)) {
       assert.deepEqual(resolveGrant(scope), []);
     } else {
       assert.deepEqual(resolveGrant(scope), [scope]);
@@ -79,17 +87,20 @@ test("consent explains the effects of bundled write access", () => {
     "docs:write",
     "dashboard:write",
     "reports:write",
-    "blog:publish",
+    "social:prepare",
   ]);
   assert.ok(lines.includes("Delete documents and dashboard cards."));
-  assert.ok(lines.includes("Publish blog posts."));
+  assert.ok(lines.includes("Create NM Business reports."));
+  assert.ok(lines.includes("Prepare social posts."));
 });
 
 test("broader requests still show consequential permissions up front", () => {
   assert.deepEqual(summarizeGrant(consentScopes), [
     "View and edit WhatELZ content.",
     "View private Reel source videos and download links.",
-    "Publish blog posts.",
+    "Create NM Business reports.",
+    "Feature testimonials.",
+    "Prepare social posts.",
     "Delete documents and dashboard cards.",
   ]);
   assert.deepEqual(
@@ -101,7 +112,46 @@ test("broader requests still show consequential permissions up front", () => {
   );
 });
 
-import { mcpAccess, mcpGrant } from "../lib/auth/scopes";
+test("retired scopes stay out of consent and new and existing MCP sessions", () => {
+  const retired = [
+    "blog:read",
+    "blog:write",
+    "blog:publish",
+    "blog:delete",
+    "blog:*",
+    "quiz:*",
+    "newsletter:read",
+    "offers:read",
+    "services:*",
+    "sections:write",
+    "hackathons:read",
+    "future:write",
+    "tokens:manage",
+    "social:publish",
+  ];
+  assert.deepEqual(resolveGrant(retired.join(" ")), []);
+  assert.deepEqual(describeGrant(retired), []);
+  for (const redirect of [
+    "https://agent.meta.ai/",
+    "https://chatgpt.com/connector/oauth/abc",
+  ]) {
+    const clean = mcpGrant(["events:read"], redirect);
+    assert.deepEqual(mcpGrant([...retired, "events:read"], redirect), clean);
+    assert.deepEqual(mcpAccess([...clean, ...retired]).scopes, ["events:read"]);
+    assert.ok(
+      mcpAccess([...clean, "*"]).scopes.every((s) => consentScopes.includes(s)),
+    );
+  }
+  // Old dashboard sessions retain reports. New business sessions must
+  // request reports directly, never gain them by asking for private data.
+  assert.deepEqual(mcpAccess(["dashboard:*"]).scopes, [
+    "reports:read",
+    "reports:write",
+  ]);
+  assert.deepEqual(mcpGrant(["dashboard:write"], "https://agent.meta.ai/"), []);
+  assert.ok(ALL_SCOPES.includes("blog:read"));
+});
+
 test("only a bound ChatGPT callback admits personal scopes, within consent", () => {
   const scopes = [
     "docs:read",

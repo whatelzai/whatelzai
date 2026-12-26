@@ -1,22 +1,5 @@
-import { mcpAccess, ALL_SCOPES, isElevatedScope, matchesScope } from "./scopes";
+import { mcpAccess, isElevatedScope } from "./scopes";
 import { describeGrant } from "./oauth-consent";
-
-const extraPermissions: Record<string, string> = {
-  "blog:delete": "Delete blog posts.",
-  "social:publish": "Publish social posts.",
-  "tokens:manage": "Manage tokens.",
-};
-
-function permissionText(scopes: string[]) {
-  if (scopes.includes("*")) return "All owner permissions";
-  const granted = ALL_SCOPES.filter((scope) => matchesScope(scope, scopes));
-  return (
-    [
-      ...describeGrant(granted),
-      ...granted.map((scope) => extraPermissions[scope]).filter(Boolean),
-    ].join(" ") || "No recognised scopes"
-  );
-}
 
 export type SessionRecord = {
   id: string;
@@ -178,16 +161,17 @@ export function describeSession(row: SessionRecord, now: number) {
       ? "Expired"
       : "Active";
   const { workspace, scopes } = mcpAccess(row.scopes);
-  const elevated = scopes.some(isElevatedScope);
+  // A manual token can carry separate Admin API privileges. Keep its
+  // warning visible without presenting those as effective MCP permissions.
+  const elevatedApi = !oauth && row.scopes.some(isElevatedScope);
+  const elevated = elevatedApi || scopes.some(isElevatedScope);
   const access = !scopes.length
     ? "No MCP permissions"
-    : scopes.includes("*")
-      ? "Full owner access"
-      : elevated
-        ? "Elevated access"
-        : scopes.some((s) => !s.endsWith(":read"))
-          ? "Read and write"
-          : "Read only";
+    : elevated
+      ? "Elevated access"
+      : scopes.some((s) => !s.endsWith(":read"))
+        ? "Read and write"
+        : "Read only";
   const idle =
     now - Date.parse(row.last_used_at || row.created_at) >= 90 * 86400000;
   // Only these fields cross the server/client boundary.
@@ -213,7 +197,12 @@ export function describeSession(row: SessionRecord, now: number) {
     writeHint: clientHint(row.writes[0]?.user_agent),
     workspace,
     scopes,
-    permissions: permissionText(scopes),
+    permissions: [
+      describeGrant(scopes).join(" ") || "No MCP permissions.",
+      ...(elevatedApi
+        ? ["This token also has elevated Admin API permissions."]
+        : []),
+    ].join(" "),
     started: row.created_at,
     used: row.last_used_at,
     expires: row.expires_at,

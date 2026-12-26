@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
-  ALL_SCOPES,
+  MCP_SCOPES,
   SAFE_DEFAULT_SCOPES,
   isElevatedScope,
   matchesScope,
@@ -14,28 +14,25 @@ const actions: Record<string, Record<string, string>> = {
     "reels:read": "private Reel source videos and download links",
     "docs:read": "documents",
     "dashboard:read": "dashboard cards",
-    "blog:read": "blog posts",
     "testimonials:read": "testimonials",
     "events:read": "events",
     "system:read": "system metrics",
   },
   Edit: {
-    "reports:write": "NM Business reports (create only)",
     "docs:write": "documents",
     "dashboard:write": "dashboard cards",
-    "blog:write": "blog posts",
     "testimonials:write": "testimonials",
   },
   Delete: {
     "docs:write": "documents",
     "dashboard:write": "dashboard cards",
   },
-  Publish: { "blog:publish": "blog posts" },
+  Create: { "reports:write": "NM Business reports" },
   Feature: { "testimonials:feature": "testimonials" },
   Prepare: { "social:prepare": "social posts" },
 };
 
-export const consentScopes = ALL_SCOPES.filter(
+export const consentScopes = MCP_SCOPES.filter(
   (s) =>
     !isElevatedScope(s) && Object.values(actions).some((group) => s in group),
 );
@@ -65,7 +62,7 @@ export function describeGrant(grant: string[]): string[] {
   return Object.keys(actions).flatMap((verb) => describeActions(grant, verb));
 }
 
-// Keep sensitive reads, publishing and deletion visible even when the full
+// Keep sensitive reads and specific writes visible even when the full
 // list of ordinary content permissions is collapsed.
 export function summarizeGrant(grant: string[]): string[] {
   const canView = grant.some((s) => s in actions.View);
@@ -73,9 +70,11 @@ export function summarizeGrant(grant: string[]): string[] {
   const verb = canView && canEdit ? "View and edit" : canEdit ? "Edit" : "View";
   const sensitive = grant.filter((s) => s === "reels:read");
   return [
-    verb + " WhatELZ content.",
+    ...(canView || canEdit ? [verb + " WhatELZ content."] : []),
     ...describeActions(sensitive, "View"),
-    ...describeActions(grant, "Publish"),
+    ...describeActions(grant, "Create"),
+    ...describeActions(grant, "Feature"),
+    ...describeActions(grant, "Prepare"),
     ...describeActions(grant, "Delete"),
   ];
 }

@@ -895,6 +895,18 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     zod: await import("zod"),
     "@/lib/mcp-actions": actions,
     "@/lib/mcp-usage": await import("../lib/mcp-usage"),
+    "@/lib/event-quotes": {
+      publicQuotesWithEvents: async (
+        rows: unknown[],
+        eventId?: string,
+        id?: string,
+      ) => {
+        const { publicQuote } = await import("../lib/nm-mcp");
+        return !eventId && (!id || id === "example")
+          ? rows.map(publicQuote).filter(Boolean)
+          : [];
+      },
+    },
     "@/lib/testimonials": {
       listPublicTestimonials: async () => [
         {
@@ -1056,6 +1068,7 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     "move_section",
     "restore_doc",
     "trash_doc",
+    "testimonials.get",
     "testimonials.list_public",
     "testimonials.list_all",
     "testimonials.set_headline",
@@ -1084,6 +1097,23 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     );
     assert.deepEqual(content(await call(listAction)), [{ quote: "public" }]);
   }
+  assert.deepEqual(
+    content(await call("testimonials.list", { id: "example" })),
+    [{ quote: "public" }],
+  );
+  assert.deepEqual(content(await call("testimonials.get", { id: "example" })), {
+    quote: "public",
+  });
+  assert.equal(
+    content(
+      await call("read", {
+        action: "testimonials.get",
+        arguments: { id: "hidden" },
+      }),
+    ),
+    null,
+  );
+  assert.equal((await call("testimonials.get")).error.code, -32602);
   for (const [action, input] of [
     ["update_section", { ...section, new_heading: "b", new_position: 1 }],
     ["update_section", { ...doc, heading: "a", content: "b" }],
