@@ -10,14 +10,14 @@ test("OAuth callbacks and initiation remain accessible on both private hosts", (
       assert.equal(domainRoute(host, path).protect, false);
     }
 });
-test("auth redirects preserve local paths and approved subdomains", () => {
+test("auth redirects preserve local paths and reject cross-host redirects", () => {
   assert.equal(
     safeAuthRedirect("/team?view=nodes", "https://app.whatelz.ai"),
     "https://app.whatelz.ai/team?view=nodes",
   );
   assert.equal(
     safeAuthRedirect("https://admin.whatelz.ai/team", "https://app.whatelz.ai"),
-    "https://admin.whatelz.ai/team",
+    "https://app.whatelz.ai/",
   );
   assert.equal(
     safeAuthRedirect("/account", "http://localhost:3100"),
@@ -39,8 +39,12 @@ test("external, deceptive, credential-bearing and script redirects are rejected"
       "https://app.whatelz.ai/",
     );
 });
-test("auth cookies share only the known production domain", () => {
-  assert.equal(authCookieOptions("admin.whatelz.ai").domain, ".whatelz.ai");
+test("auth sessions are host-only with independent cookie names", () => {
+  assert.equal(authCookieOptions("admin.whatelz.ai").domain, undefined);
+  assert.notEqual(
+    authCookieOptions("app.whatelz.ai").name,
+    authCookieOptions("admin.whatelz.ai").name,
+  );
   assert.equal(authCookieOptions("app.whatelz.ai").secure, true);
   for (const host of [
     "localhost:3100",

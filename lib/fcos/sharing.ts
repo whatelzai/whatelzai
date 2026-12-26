@@ -1,5 +1,6 @@
 import { requireBusinessTools } from "@/lib/weos-role-server";
 import "server-only";
+import { isOwnerUser } from "@/lib/admin-policy";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { fcosOwner } from "./server";
 import { loadTeamView } from "@/lib/team/server";
@@ -41,7 +42,7 @@ export async function noteShares(id: string) {
 }
 export async function sharedBriefingIds(viewer: string) {
   const access = await requireBusinessTools();
-  if (access.actual === "beacon" && !access.preview) {
+  if (isOwnerUser(access.user) && !access.preview) {
     const all = await supabaseAdmin
       .from("member_briefings")
       .select("id,owner_id")

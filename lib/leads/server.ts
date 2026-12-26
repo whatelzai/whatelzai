@@ -1,5 +1,6 @@
 import { requireBusinessTools } from "@/lib/weos-role-server";
 import "server-only";
+import { isOwnerUser } from "@/lib/admin-policy";
 import { partnerCanEdit } from "./partner";
 import { sharedLeadIds, sharedLeadColumns } from "./sharing";
 import { requireAssignedUser } from "@/lib/app-access";
@@ -100,7 +101,7 @@ export async function leadAccess(id: string) {
   if (own.error) throw Error("Profile access unavailable.");
   if (own.data) return { ...own.data, canEdit: true };
   const roleAccess = await requireBusinessTools();
-  if (roleAccess.actual === "beacon" && !roleAccess.preview) {
+  if (isOwnerUser(roleAccess.user) && !roleAccess.preview) {
     const row = await supabaseAdmin
       .from("member_leads")
       .select("id,owner_id,photo_path")

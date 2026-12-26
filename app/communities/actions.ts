@@ -14,6 +14,9 @@ export async function updateCommunityRole(form: FormData) {
   const member = data.members.find((x) => x.id === input.id);
   if (
     !member ||
+    data.communities.some(
+      (c) => c.id === member.community_id && c.slug === "whatelz",
+    ) ||
     member.lead_id ||
     !data.roles.some(
       (x) =>

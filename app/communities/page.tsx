@@ -100,48 +100,54 @@ export default async function Communities({
                     {m.status === "proposed" ? " · Proposed" : ""}
                   </span>
                 </div>
-                {data.canManage && !m.lead_id && (
-                  <details className="mt-2">
-                    <summary className="min-h-9 cursor-pointer py-2 text-xs text-zinc-500">
-                      Edit role
-                    </summary>
-                    <form
-                      action={updateCommunityRole}
-                      className="mt-2 flex flex-wrap items-end gap-3"
-                    >
-                      <input type="hidden" name="id" value={m.id} />
-                      <input type="hidden" name="revision" value={m.revision} />
-                      <label className="text-xs">
-                        Role
-                        <select
-                          name="role_code"
-                          defaultValue={m.role_code}
-                          className="mt-1 block min-h-11 rounded-xl border border-zinc-200 bg-white px-3 text-sm"
-                        >
-                          {roles.map((r) => (
-                            <option key={r.code} value={r.code}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="text-xs">
-                        Status
-                        <select
-                          name="status"
-                          defaultValue={m.status}
-                          className="mt-1 block min-h-11 rounded-xl border border-zinc-200 bg-white px-3 text-sm"
-                        >
-                          <option value="active">Active</option>
-                          <option value="proposed">Proposed</option>
-                        </select>
-                      </label>
-                      <button className="min-h-11 rounded-full bg-weos-yellow px-4 text-sm font-medium">
-                        Save
-                      </button>
-                    </form>
-                  </details>
-                )}
+                {data.canManage &&
+                  selected?.slug !== "whatelz" &&
+                  !m.lead_id && (
+                    <details className="mt-2">
+                      <summary className="min-h-9 cursor-pointer py-2 text-xs text-zinc-500">
+                        Edit role
+                      </summary>
+                      <form
+                        action={updateCommunityRole}
+                        className="mt-2 flex flex-wrap items-end gap-3"
+                      >
+                        <input type="hidden" name="id" value={m.id} />
+                        <input
+                          type="hidden"
+                          name="revision"
+                          value={m.revision}
+                        />
+                        <label className="text-xs">
+                          Role
+                          <select
+                            name="role_code"
+                            defaultValue={m.role_code}
+                            className="mt-1 block min-h-11 rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+                          >
+                            {roles.map((r) => (
+                              <option key={r.code} value={r.code}>
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs">
+                          Status
+                          <select
+                            name="status"
+                            defaultValue={m.status}
+                            className="mt-1 block min-h-11 rounded-xl border border-zinc-200 bg-white px-3 text-sm"
+                          >
+                            <option value="active">Active</option>
+                            <option value="proposed">Proposed</option>
+                          </select>
+                        </label>
+                        <button className="min-h-11 rounded-full bg-weos-yellow px-4 text-sm font-medium">
+                          Save
+                        </button>
+                      </form>
+                    </details>
+                  )}
               </div>
             ))}
             {!members.length && (
