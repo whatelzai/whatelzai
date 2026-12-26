@@ -50,7 +50,7 @@ export function roleTabs(role: WeosRole) {
     canUseBusinessTools(role)
       ? { href: "/leads", label: "Baobeis" }
       : { href: "/calendar", label: "Events" },
-    { href: "/assistant", label: "Chat" },
+
     { href: "/", label: "Home" },
     { href: "/resources", label: "Resources" },
     { href: "/profile", label: "Profile" },

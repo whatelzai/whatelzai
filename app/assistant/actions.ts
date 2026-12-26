@@ -57,7 +57,7 @@ export async function acceptCommitment(input: unknown) {
   return { success: "Commitment accepted." };
 }
 export async function finishCommitment(input: unknown) {
-  const { user } = await memberActor();
+  const user = await (await import("@/lib/app-access")).requireAssignedUser();
   const parsed = z
     .object({ id: z.uuid(), revision: z.number().int().nonnegative() })
     .strict()
@@ -77,10 +77,11 @@ export async function finishCommitment(input: unknown) {
     .eq("id", parsed.data.id)
     .eq("revision", parsed.data.revision)
     .eq("status", "open")
+    .not("accepted_on", "is", null)
     .select("id")
     .maybeSingle();
   if (error || !data)
     return { error: "This commitment changed. Reload before updating it." };
-  revalidatePath("/assistant");
+  revalidatePath("/assistant/commitments");
   return { success: "Marked complete." };
 }

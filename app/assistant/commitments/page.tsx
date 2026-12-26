@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MemberNav } from "@/components/culture/MemberNav";
-import { memberWorkspace } from "@/lib/member-ai/server";
+import { requireAssignedUser } from "@/lib/app-access";
+import { supabaseAdmin } from "@/lib/supabase-server";
 import { CompleteTask } from "../CompleteTask";
 
 export const dynamic = "force-dynamic";
@@ -10,18 +11,21 @@ export const metadata = {
 };
 
 export default async function Commitments() {
-  let workspace;
-  try {
-    workspace = await memberWorkspace();
-  } catch {
+  const user = await requireAssignedUser();
+  const { data: tasks, error } = await supabaseAdmin
+    .from("daily_tasks")
+    .select("id,title,status,revision,due_on")
+    .eq("owner_id", user.id)
+    .in("status", ["open", "blocked", "waiting"])
+    .not("accepted_on", "is", null)
+    .order("due_on")
+    .limit(100);
+  if (error) {
     return (
       <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
         <MemberNav current="/resources" />
         <h1 className="text-3xl font-semibold">Commitments</h1>
-        <p>
-          Your commitments are unavailable. This feature is currently limited to
-          Edmund’s owner account.
-        </p>
+        <p>Your commitments are unavailable. Please try again.</p>
         <Link href="/resources" className="underline">
           Back to Resources
         </Link>
@@ -41,7 +45,7 @@ export default async function Commitments() {
         </p>
       </header>
       <ul className="space-y-4">
-        {workspace.tasks.map((task) => (
+        {tasks.map((task) => (
           <li key={task.id} className="rounded-2xl border border-zinc-200 p-5">
             <h2 className="font-medium">{task.title}</h2>
             <p className="mt-2 text-sm text-zinc-500">
@@ -54,17 +58,11 @@ export default async function Commitments() {
           </li>
         ))}
       </ul>
-      {!workspace.tasks.length && (
+      {!tasks.length && (
         <p className="rounded-2xl bg-zinc-50 p-6 text-zinc-600">
           No active commitments yet.
         </p>
       )}
-      <Link
-        href="/assistant"
-        className="inline-block rounded-xl bg-weos-yellow px-5 py-3 font-medium"
-      >
-        Open chat →
-      </Link>
     </main>
   );
 }

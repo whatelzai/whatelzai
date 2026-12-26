@@ -51,12 +51,6 @@ export default async function BriefingsPage({
           <p className="mt-2 text-sm">Record a debrief or class learning →</p>
         </Link>
       </div>
-      <Link
-        href="/assistant?prompt=hqh"
-        className="inline-block text-sm underline"
-      >
-        Think it through with chat →
-      </Link>
       <nav aria-label="Note collection" className="flex gap-3 text-sm">
         <Link
           href="/briefings"

@@ -185,12 +185,6 @@ export default async function Resources() {
             >
               Commitments
             </Link>
-            <Link
-              href="/assistant/connections"
-              className="flex min-h-12 items-center text-zinc-700 hover:underline"
-            >
-              Knowledge connection
-            </Link>
           </div>
         </details>
       )}

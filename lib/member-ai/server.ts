@@ -8,8 +8,9 @@ import { openaiConnection } from "@/lib/daily/connections";
 import { isOwnerUser } from "@/lib/admin-policy";
 import { modelSchema, type ChatMessage } from "./model";
 
-export const memberApiEnabled = () => process.env.MEMBER_AI_ENABLED === "true";
+export const memberApiEnabled = () => false;
 export async function memberActor() {
+  if (!memberApiEnabled()) throw Error("In-app assistant retired");
   const user = await ensureUserRow();
   if (!user) throw Error("Sign in to continue");
   const roleAccess = await weosAccess();

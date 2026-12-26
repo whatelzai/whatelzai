@@ -1,3 +1,4 @@
+import * as weosMcp from "../lib/weos-mcp";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -196,6 +197,7 @@ async function proxyResult({
         }),
       },
       "next/server": { NextResponse: MockResponse },
+      "@/lib/weos-mcp": weosMcp,
       "@/lib/auth/redirect": { authCookieOptions: () => ({}) },
       "@/lib/admin-policy": ownerPolicy(owner),
       "@/lib/supabase-server": { supabaseAdmin: db.client },
@@ -825,7 +827,7 @@ test("unassigned app users see a pending page and cannot execute page actions", 
   );
 });
 
-test("MCP and OAuth only accept the admin host and skip browser redirects", async () => {
+test("Admin and weOS MCP use isolated handlers and skip browser redirects", async () => {
   for (const path of [
     "/mcp",
     "/api/mcp/whatelz",
@@ -847,7 +849,13 @@ test("MCP and OAuth only accept the admin host and skip browser redirects", asyn
         method: "POST",
         signedIn: false,
       });
-      assert.equal(response.status, 404);
+      const op = host === "app.whatelz.ai" && weosMcp.operation(path);
+      if (op) {
+        assert.equal(
+          response.headers.get("x-test-rewrite"),
+          "https://app.whatelz.ai/api/weos-mcp/" + op,
+        );
+      } else assert.equal(response.status, 404);
       assert.equal(response.headers.has("location"), false);
     }
     const { response } = await proxyResult({ path, signedIn: false });
