@@ -17,7 +17,9 @@ export function SiteFooter({ ownerName }: { ownerName: string }) {
           </div>
           <nav aria-label="Footer navigation">
             <Link href="/events">Events</Link>
-            <Link href="/activities">Activities</Link>
+            <Link href="/events/night-run">Night Run</Link>
+            <Link href="/events/ai-sessions">AI Sessions</Link>
+            <Link href="/events/picnic-reading">Picnic Reading</Link>
             <Link href="/playbook">The book</Link>
             <Link href="/about">My why</Link>
             <Link href="/testimonials">Testimonials</Link>
@@ -67,7 +69,7 @@ export function SiteFooter({ ownerName }: { ownerName: string }) {
           <span>
             © {new Date().getFullYear()} {ownerName}
           </span>
-          <span>Money Mindset × AI Skillset</span>
+          <span>Singapore community events</span>
           <span>Built with curiosity. In Singapore.</span>
         </div>
       </div>

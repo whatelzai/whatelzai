@@ -17,6 +17,7 @@ export default function RegistrationForm({
   price?: string;
   returnOffer?: ReturnOfferView | null;
 }) {
+  const community = /^EVT-\d{3,}$/.test(eventId);
   const storageKey = `whatelz-event-signup-token:${eventId}`;
   const token = useRef<string | null>(null);
   const [needsDetails, setNeedsDetails] = useState(false);
@@ -29,7 +30,7 @@ export default function RegistrationForm({
   const [linkedCode, setLinkedCode] = useState("");
   const [lookupAttempt, retryLookup] = useState(0);
   const [checkedEmail, setCheckedEmail] = useState("");
-  const autoLookup = !returnOffer && !linkedCode && !code.trim();
+  const autoLookup = !community && !returnOffer && !linkedCode && !code.trim();
   const [promoAmount, setPromoAmount] = useState(0);
   const [codeMessage, setCodeMessage] = useState("");
   const [waiting, setWaiting] = useState(checkExisting);
@@ -56,7 +57,7 @@ export default function RegistrationForm({
     const value = new URLSearchParams(window.location.hash.slice(1)).get(
       "invite",
     );
-    if (value && /^[A-F0-9]{20}$/.test(value) && !returnOffer) {
+    if (!community && value && /^[A-F0-9]{20}$/.test(value) && !returnOffer) {
       // Apply the fragment after hydration, unless the event has changed.
       let current = true;
       queueMicrotask(() => {
@@ -68,7 +69,7 @@ export default function RegistrationForm({
         current = false;
       };
     }
-  }, [eventId, returnOffer]);
+  }, [eventId, returnOffer, community]);
 
   useEffect(() => {
     if (
@@ -299,7 +300,7 @@ export default function RegistrationForm({
             </div>
           </>
         )}
-      {returnActive ? (
+      {community ? null : returnActive ? (
         <div className="event-return-applied" role="status">
           <strong>✓ REJOIN applied!</strong>
           <p>
@@ -400,7 +401,11 @@ export default function RegistrationForm({
               : "Confirm registration"
             : returnActive
               ? `Pay ${totalPrice}`
-              : "Proceed to payment"}
+              : community
+                ? price === "Free"
+                  ? "Confirm free registration"
+                  : "Pay " + price + " with Stripe"
+                : "Proceed to payment"}
       </button>
       {error && (
         <button type="button" onClick={() => void startOver()} disabled={busy}>

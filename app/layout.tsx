@@ -94,12 +94,10 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   }
   const s = await getSiteIdentity();
-  const title = `${SITE_NAME} — The solopreneur’s playbook`;
+  const title = `${SITE_NAME} — Community events in Singapore`;
   const description =
-    "Money Mindset × AI Skillset. Field notes on building a life and business of your own, by " +
-    s.owner_name +
-    ".";
-  const ogSubtitle = `Money Mindset × AI Skillset — ${s.owner_name}`;
+    "Join a Tuesday night run, Thursday AI session or Saturday reading picnic in Singapore.";
+  const ogSubtitle = `Singapore community events with ${s.owner_name}`;
   const ogImage = `${SITE_URL}/api/og?title=${encodeURIComponent(SITE_NAME)}&subtitle=${encodeURIComponent(ogSubtitle)}`;
   const [firstName, ...rest] = s.owner_name.split(" ");
   const lastName = rest.join(" ");
@@ -112,18 +110,12 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     description,
     keywords: [
-      "AI engineer",
-      "build with AI",
-      "what else can you build with AI",
-      "AI systems",
-      "production AI",
+      "Singapore events",
+      "Bishan running group",
       "AI training",
-      "landing pages Next.js",
+      "Picnic reading",
       s.owner_name,
-      "whatelz",
-      "ATLAS trading AI",
-      "DoubleLead CRM",
-      "EMDEE knowledge graph",
+      "WhatELZ",
     ],
     applicationName: SITE_NAME,
     icons: {
@@ -235,7 +227,7 @@ export default async function RootLayout({
             url: SITE_URL,
             name: SITE_NAME,
             description:
-              "The solopreneur’s playbook. Money Mindset × AI Skillset.",
+              "Community runs, AI sessions and reading picnics in Singapore.",
             author: { "@id": `${SITE_URL}/#person` },
           },
         ],

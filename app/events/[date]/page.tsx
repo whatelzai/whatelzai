@@ -1,21 +1,115 @@
 import CatalogPage from "@/components/events/CatalogPage";
 import { publicEventMetadata } from "@/lib/public-events/page";
+import { Series, seriesKey } from "@/components/events/Gatherings";
+import { Scene } from "@/components/events/Scenes";
+import { communityById, gatherings } from "@/lib/public-events/community";
+import {
+  loadPublicEvents,
+  publicEventNow,
+} from "@/lib/public-events/catalog-server";
+import { registrationCookie } from "@/lib/public-events/map";
+import { platformRegistrationEnabled } from "@/lib/platform-event-registration";
+import { cookies } from "next/headers";
+import Link from "next/link";
+import RegistrationForm from "../register/RegistrationForm";
 import "../../offers.css";
 import "../event-experience.css";
 import "../catalog.css";
 export const dynamic = "force-dynamic";
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ date: string }>;
-}) {
-  return publicEventMetadata((await params).date);
-}
-export default async function Page({
-  params,
-}: {
-  params: Promise<{ date: string }>;
-}) {
+type Props = { params: Promise<{ date: string }> };
+export async function generateMetadata({ params }: Props) {
   const { date } = await params;
-  return <CatalogPage alias={date} path={`/events/${date}`} />;
+  const k = seriesKey(date);
+  if (k)
+    return {
+      title: gatherings[k].day + " " + gatherings[k].label + " in Singapore",
+      description:
+        k === "training"
+          ? "Free AI Sharing and S$20 hands-on AI Training in Paya Lebar."
+          : gatherings[k].note,
+      alternates: { canonical: "https://whatelz.ai/events/" + date },
+    };
+  const session = communityById(date, publicEventNow());
+  if (session)
+    return {
+      title: session.title + " · " + session.dateLabel,
+      robots: { index: false },
+      referrer: "no-referrer" as const,
+    };
+  return publicEventMetadata(date);
+}
+export default async function Page({ params }: Props) {
+  const { date } = await params;
+  const activity = seriesKey(date);
+  if (activity) return <Series activity={activity} />;
+  const now = publicEventNow();
+  const e = communityById(date, now);
+  if (!e) return <CatalogPage alias={date} path={`/events/${date}`} />;
+  const hasSignup = Boolean(
+    (await cookies()).get(registrationCookie(e))?.value,
+  );
+  const closed = Date.parse(e.startsAt) <= now;
+  const enabled =
+    platformRegistrationEnabled() &&
+    (await loadPublicEvents()).some(
+      (row) => row.id === e.id && row.registrationUrl === e.path,
+    );
+  return (
+    <main className="field-wrap event-signup-v2">
+      <Link className="event-back-link" href={"/events/" + e.slug}>
+        ← {e.label}
+      </Link>
+      <div className="event-signup-grid">
+        <aside className="event-signup-summary">
+          <Scene activity={e.key} />
+          <div className="event-signup-summary-copy">
+            <h2>{e.title}</h2>
+            <p>
+              {e.id} · {e.price} · {e.capacity} places total
+            </p>
+            <p>
+              <strong>{e.dateLabel}</strong>
+              <br />
+              {e.timeLabel} SGT
+              <br />
+              {e.venue}
+            </p>
+            <p>{e.note}</p>
+            <p>
+              {e.key === "training" ? "Exact room" : "Exact meeting point"} to
+              be announced.
+            </p>
+            <a href={e.calendar} target="_blank" rel="noopener noreferrer">
+              Add to Google Calendar ↗
+            </a>
+          </div>
+        </aside>
+        <section className="event-signup-panel">
+          <header>
+            <h1>{closed ? "Registration closed" : "Join us"}</h1>
+            <p>
+              {closed
+                ? "See the series page for the next date."
+                : e.amount
+                  ? "You’ll complete payment on Stripe. We’ll email your ticket once payment is confirmed."
+                  : "Register for free and we’ll email your ticket."}
+            </p>
+          </header>
+          {hasSignup || (!closed && enabled) ? (
+            <RegistrationForm
+              key={e.id}
+              eventId={e.id}
+              price={e.price}
+              checkExisting={hasSignup}
+            />
+          ) : !closed ? (
+            <p>
+              Registration is currently unavailable.{" "}
+              <Link href="/contact">Contact Edmund</Link>
+            </p>
+          ) : null}
+        </section>
+      </div>
+    </main>
+  );
 }

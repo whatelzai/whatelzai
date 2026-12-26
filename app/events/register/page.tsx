@@ -41,6 +41,7 @@ export default async function RegisterPage({
     event || legacyEvent.id,
   );
   if (!mapEvent) notFound();
+  if (/^EVT-\d{3,}$/.test(mapEvent.id)) redirect(mapEvent.path);
   if (mapEvent.cancelled) redirect(mapEvent.path);
   let returnOffer = null;
   if (offerMode === "rejoin" && mapEvent.key) {

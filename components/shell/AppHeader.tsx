@@ -5,11 +5,10 @@ import { usePathname } from "next/navigation";
 import { ThemeToggle } from "./ThemeToggle";
 
 const navigation = [
-  ["/about", "My why"],
-  ["/testimonials", "Testimonials"],
-  ["/events", "Events"],
-  ["/activities", "Activities"],
-  ["/playbook", "The book"],
+  ["/events/night-run", "Night Run"],
+  ["/events/ai-sessions", "AI Sessions"],
+  ["/events/picnic-reading", "Picnic Reading"],
+  ["/events", "Calendar"],
 ];
 export function AppHeader() {
   const pathname = usePathname();
@@ -33,11 +32,7 @@ export function AppHeader() {
             <Link
               key={href}
               href={href}
-              aria-current={
-                pathname === href || pathname.startsWith(href + "/")
-                  ? "page"
-                  : undefined
-              }
+              aria-current={pathname === href ? "page" : undefined}
             >
               {label}
             </Link>

@@ -1,4 +1,5 @@
 import "server-only";
+import { communityById } from "./public-events/community";
 import { cache } from "react";
 import { supabaseAdmin as db } from "./supabase-server";
 import { mapEvent, currentEvent } from "./public-events/map";
@@ -27,6 +28,22 @@ export const loadCheckoutConfig = cache(
       .maybeSingle();
     if (event.error) throw Error("Event payment details unavailable");
     if (!event.data) return null;
+    const session = communityById(key, Date.now());
+    if (session) {
+      if (
+        event.data.metadata?.event_id !== key ||
+        offer.data.currency !== "sgd" ||
+        session.amount !== offer.data.amount
+      )
+        return null;
+      return {
+        eventId: key,
+        eventKey: key,
+        amount: session.amount,
+        priceId: null,
+        communityTitle: session.title + " · " + session.dateLabel,
+      };
+    }
     const price =
         event.data.metadata?.stripe_price_id ||
         (key === currentEvent.key ? "price_1UbbJePA71qp9sGSyhBLclEo" : null),
