@@ -63,12 +63,18 @@ export function occurrence(
   now: number,
 ) {
   const key = kind === "sharing" ? "training" : kind;
-  const s = gatherings[key];
-  const title = kind === "sharing" ? "AI Sharing" : s.title;
-  const note =
+  const s =
     kind === "sharing"
-      ? "Bring your questions for a live demo and a conversation about using AI."
-      : s.note;
+      ? {
+          ...gatherings.training,
+          title: "AI Build Table",
+          venue: "Bishan",
+          timeLabel: "7–9 pm",
+          end: "2100",
+          note: "Bring your own laptop and a task to work on with AI. Each session stands alone. The exact venue in Bishan is to be confirmed.",
+        }
+      : gatherings[key];
+  const { title, note } = s;
   const amount = kind === "training" ? 2000 : 0;
   const price = amount ? "S$20" : "Free";
   const id = "EVT-" + String(number).padStart(3, "0");
@@ -92,7 +98,7 @@ export function occurrence(
     id,
     title,
     note,
-    capacity: kind === "sharing" ? 30 : 10,
+    capacity: 10,
     amount,
     price,
     date,
