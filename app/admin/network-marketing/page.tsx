@@ -80,7 +80,7 @@ export default function NetworkMarketingPage() {
               <dt>Wed</dt>
               <dd>Dream Workshop · in person</dd>
               <dt>Thu</dt>
-              <dd>AI Sharing or Training · evening</dd>
+              <dd>AI Build Table or Training · evening</dd>
               <dt>Fri</dt>
               <dd>Founder’s Club · online home gathering</dd>
               <dt>Sat</dt>

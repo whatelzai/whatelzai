@@ -17,7 +17,7 @@ const sql = (prefix: string) =>
       readdirSync("supabase/migrations").find((n) => n.startsWith(prefix))!,
     "utf8",
   );
-test("one number per occurrence, free sharing and paid training share the Thursday slot", () => {
+test("one number per occurrence, free Build Table and paid training share the Thursday slot", () => {
   const events = communitySessions(0);
   assert.equal(events.length, 17);
   assert.deepEqual(
@@ -45,6 +45,16 @@ test("one number per occurrence, free sharing and paid training share the Thursd
   events.forEach((e, i) => {
     assert.equal(e.id, "EVT-" + String(i + 1).padStart(3, "0"));
     assert.equal(communityById(e.id, 0)?.date, e.date);
+    if (e.kind === "sharing") {
+      assert.equal(e.title, "AI Build Table");
+      assert.equal(e.capacity, 10);
+      assert.equal(e.venue, "Bishan");
+      assert.match(e.note, /own laptop/);
+      assert.match(
+        new URL(e.calendar).searchParams.get("dates")!,
+        /T190000.*T210000$/,
+      );
+    }
     assert.equal(e.amount, [8, 16].includes(i + 1) ? 2000 : 0);
   });
   assert.deepEqual(
@@ -114,6 +124,7 @@ test("seeded offers use existing reservation and ticket RPCs", async () => {
       "20261110054914",
       "20261114071547",
       "20261224000100",
+      "20261227000100",
     ])
       await db.exec(sql(prefix));
     const offers = await db.query(
@@ -124,7 +135,7 @@ test("seeded offers use existing reservation and ticket RPCs", async () => {
       communitySessions(0).map((e) => ({
         event_key: e.id,
         amount: e.amount,
-        capacity: e.kind === "sharing" ? 30 : 10,
+        capacity: e.capacity,
       })),
     );
     // Move the deadline in the isolated test DB so the test works after the programme ends.
@@ -133,7 +144,7 @@ test("seeded offers use existing reservation and ticket RPCs", async () => {
     );
     for (const [id, limit] of [
       ["EVT-001", 10],
-      ["EVT-005", 30],
+      ["EVT-005", 10],
       ["EVT-003", 10],
       ["EVT-016", 10],
     ] as const) {

@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props) {
       running:
         "Join a free run at Bishan–Ang Mo Kio Park and stay for supper. Come solo or with a friend.",
       training:
-        "Free AI Sharing or S$20 hands-on AI Training in Paya Lebar. Bring a question or a task.",
+        "Free AI Build Table in Bishan, 7–9 pm, or S$20 hands-on AI Training in Paya Lebar. Bring your own laptop.",
       books:
         "Bring your own book and breakfast to Bishan–Ang Mo Kio Park. Read together on Saturday mornings for free.",
     }[k];
@@ -38,11 +38,9 @@ export async function generateMetadata({ params }: Props) {
         new URLSearchParams({
           title: series.day + " " + series.label,
           subtitle:
-            series.venue +
-            " · " +
-            series.timeLabel +
-            " · " +
-            (k === "training" ? "Free sharing or S$20 training" : "Free"),
+            k === "training"
+              ? "Free AI Build Table in Bishan · S$20 training in Paya Lebar"
+              : series.venue + " · " + series.timeLabel + " · Free",
         }),
     ];
     return {
@@ -104,10 +102,12 @@ export default async function Page({ params }: Props) {
               {e.venue}
             </p>
             <p>{e.note}</p>
-            <p>
-              {e.key === "training" ? "Exact room" : "Exact meeting point"} to
-              be announced.
-            </p>
+            {e.kind !== "sharing" && (
+              <p>
+                {e.key === "training" ? "Exact room" : "Exact meeting point"} to
+                be announced.
+              </p>
+            )}
             <a href={e.calendar} target="_blank" rel="noopener noreferrer">
               Add to Google Calendar ↗
             </a>

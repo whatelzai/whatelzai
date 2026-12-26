@@ -29,14 +29,14 @@ const copy = {
   training: {
     heading: "Bring a task. Try it with AI.",
     intro:
-      "What takes you an hour every week? Bring an example to Paya Lebar on Thursday. See how AI handles it and learn how to check the result.",
-    who: "Curious about AI? Join a free sharing session for a live demo and questions with up to 30 people. You can come with just a question.",
-    plan: "Want hands-on help? Training costs S$20 and is limited to 10 people. Check in at 7 pm and practise on your laptop from 7:30 to 9:30 pm.",
+      "What takes you an hour every week? Bring your own laptop and try solving it alongside other builders in Bishan, or join a guided workshop in Paya Lebar.",
+    who: "Join up to nine others in Bishan from 7 to 9 pm. Bring your own laptop, work on your own project and swap ideas when you get stuck. Each session is independent. Exact venue TBC.",
+    plan: "Want hands-on help? Training in Paya Lebar costs S$20 and is limited to 10 people. Check in at 7 pm and practise on your laptop from 7:30 to 9:30 pm.",
     bring:
       "Try turning rough notes into a follow-up email, then check names, dates and missing details. Bring a sample you can share without exposing private information.",
     question: "Do I need to take both sessions?",
     answer:
-      "No. Choose free AI Sharing for a demonstration or paid AI Training for guided practice. The next date shows which format is running.",
+      "No. Come to any free AI Build Table or book paid AI Training for guided practice. The next date shows which format is running.",
   },
   books: {
     heading: "Make time for one more chapter.",
@@ -89,14 +89,16 @@ export function HomeEvents() {
               >
                 <div>
                   <strong>
-                    {pillars[k]} {s.day} · {s.timeLabel}
+                    {pillars[k]} {s.day} ·{" "}
+                    {next.find((event) => event.key === k)?.timeLabel ??
+                      s.timeLabel}
                   </strong>
                   <h3>{s.label}</h3>
                   <p>
                     {k === "running"
                       ? "A run around Bishan and an open invitation to supper. Come solo and meet someone to run with next week."
                       : k === "training"
-                        ? "Bring a question to free AI Sharing or a laptop to hands-on training. We’ll try it together in Paya Lebar."
+                        ? "Bring your laptop to a free AI Build Table in Bishan or join S$20 hands-on AI Training in Paya Lebar."
                         : "An unhurried morning under the trees. Bring a book and breakfast. Read quietly, then swap recommendations."}
                   </p>
                   <span className="g-more">
@@ -173,7 +175,10 @@ export function Series({ activity }: { activity: Activity }) {
       </section>
       <div className="g-grid">
         {[
-          [activity === "training" ? "Free sharing" : "Who it’s for", c.who],
+          [
+            activity === "training" ? "Free AI Build Table" : "Who it’s for",
+            c.who,
+          ],
           [activity === "training" ? "S$20 training" : "How it works", c.plan],
           [
             activity === "training" ? "One task to try" : "What to bring",

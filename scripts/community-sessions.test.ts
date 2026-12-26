@@ -32,7 +32,7 @@ for (const e of sessions) {
   assert.ok(params.get("dates")?.startsWith(e.date.replaceAll("-", "")));
 }
 assert.equal(
-  communitySessions(Date.parse("2027-01-07T21:30:00+08:00")).filter(
+  communitySessions(Date.parse("2027-01-07T21:00:00+08:00")).filter(
     (e) => e.past,
   ).length,
   2,
@@ -51,7 +51,9 @@ for (const session of sessions) {
   const end = new Date(
     session.date +
       "T" +
-      { running: "21:00", training: "21:30", books: "10:00" }[session.key] +
+      { running: "21:00", training: "21:30", books: "10:00", sharing: "21:00" }[
+        session.kind
+      ] +
       ":00+08:00",
   ).getTime();
   assert.equal(

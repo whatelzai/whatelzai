@@ -18,7 +18,7 @@ const pitches = {
   books:
     "Set aside a morning for that book you keep meaning to finish. Bring breakfast and meet other readers.",
   sharing:
-    "Bring one question about AI. See a live demo, ask how it works and meet others trying it out.",
+    "Bring your own laptop and one task you’d like to try with AI. Build alongside nine others in Bishan. Each session stands alone. Exact venue TBC.",
   training:
     "Bring your laptop and a task from work. Spend two hours building something you can use tomorrow.",
 };
