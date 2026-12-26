@@ -1,6 +1,5 @@
 import { weosAccess } from "@/lib/weos-role-server";
 import { WeosRoleProvider } from "@/components/fcos/WeosRoleContext";
-import { THEME_INIT_SCRIPT } from "@/lib/theme-preference";
 import { getMemberLanguage } from "@/lib/fcos/language-server";
 import { MemberLanguageProvider } from "@/components/fcos/MemberLanguage";
 import type { Metadata, Viewport } from "next";
@@ -236,17 +235,10 @@ export default async function RootLayout({
 
   return (
     <html
-      data-theme="light"
       lang={memberLanguage === "zh" ? "zh-Hans" : "en"}
-      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${fraunces.variable} h-full antialiased`}
     >
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: THEME_INIT_SCRIPT,
-          }}
-        />
         {jsonLd && (
           <script
             type="application/ld+json"

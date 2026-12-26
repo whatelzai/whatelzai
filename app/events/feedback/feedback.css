@@ -392,9 +392,6 @@
 .feedback-optional-comment {
   margin-bottom: 32px;
 }
-[data-theme="dark"] .event-feedback-form .feedback-email-status.is-unmatched {
-  color: #fca5a5;
-}
 
 .feedback-thanks {
   max-width: 1180px;

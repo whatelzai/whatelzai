@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { WhatelzMark } from "@/components/brand/WhatelzMark";
 import { usePathname } from "next/navigation";
-import { ThemeToggle } from "./ThemeToggle";
 
 const navigation = [
   ["/events/night-run", "Night Run"],
@@ -38,7 +37,6 @@ export function AppHeader() {
             </Link>
           ))}
         </nav>
-        <ThemeToggle />
       </div>
     </header>
   );
