@@ -11,6 +11,7 @@ import { isOwnerUser } from "@/lib/admin-policy";
 import { notFound } from "next/navigation";
 import { ensureUserRow } from "@/lib/users";
 import { PullRefresh } from "@/components/fcos/PullRefresh";
+import { AdminFeatureVisit } from "@/components/admin/AdminFeatureVisit";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 
 export default async function AdminLayout({
@@ -25,6 +26,7 @@ export default async function AdminLayout({
       <AdminFocusProvider owner={user.id}>
         <AdminWorkspaceTheme>
           <AdminNavigation />
+          <AdminFeatureVisit />
           <AdminAppBoundary />
           <PullRefresh scope="admin" />
           <AdminReleaseNotice

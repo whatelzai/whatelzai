@@ -1,3 +1,6 @@
+import { usageAttempt, usageEvent, actionSucceeded } from "@/lib/mcp-usage";
+import { z } from "zod";
+import { TOOL_SCOPES, WRITE_VERBS } from "@/lib/mcp-actions";
 import { listReelClips } from "@/lib/reel-bank";
 import { compactTools, resolveCall } from "@/lib/mcp-compact";
 import { mcpOrigin } from "@/lib/mcp-host";
@@ -49,6 +52,53 @@ import {
 } from "@/lib/nm-mcp-server";
 type ToolArgs = Record<string, unknown>;
 
+// One operation per call keeps the version guard and each mutation atomic.
+const section = {
+  doc_slug: z.enum(VALID_SLUGS),
+  heading: z.string(),
+  expected_version: z.number().int().positive(),
+};
+const sectionUpdate = z.union([
+  z.strictObject({
+    ...section,
+    content: z.string(),
+    captured_by: z.string().optional(),
+  }),
+  z.strictObject({ ...section, new_heading: z.string().trim().min(1) }),
+  z.strictObject({ ...section, new_position: z.number().int().nonnegative() }),
+]);
+const docStatus = z.strictObject({
+  doc_slug: z.enum(VALID_SLUGS),
+  status: z.enum(["active", "trashed"]),
+});
+const idField = z.string().min(1);
+const editorialUpdate = z.union([
+  z.strictObject({
+    id: idField,
+    headline: z
+      .string()
+      .describe("Editorial title. Use an empty string to clear."),
+  }),
+  z.strictObject({
+    id: idField,
+    keywords: z
+      .array(z.string())
+      .max(10)
+      .describe("Aim for 3–5 specific traits, capabilities or outcomes."),
+  }),
+]);
+const featureUpdate = z.strictObject({
+  id: idField,
+  featured: z
+    .boolean()
+    .describe("Show or hide the testimonial on the homepage marquee."),
+});
+const testimonialUpdate = z.union([editorialUpdate, featureUpdate]);
+
+function schemaFor(operation: z.ZodType) {
+  return { type: "object", ...z.toJSONSchema(operation) };
+}
+
 const TOOLS: Record<
   string,
   (args: ToolArgs, owner: string) => Promise<unknown>
@@ -79,28 +129,31 @@ const TOOLS: Record<
       a.content as string,
       (a.create_if_missing as boolean | undefined) ?? true,
     ),
-  patch_section: (a) =>
-    patchSection(
-      a.doc_slug as (typeof VALID_SLUGS)[number],
-      a.heading as string,
-      a.content as string,
-      a.expected_version as number,
-      a.captured_by as string | undefined,
-    ),
-  rename_section: (a) =>
-    renameSection(
-      a.doc_slug as (typeof VALID_SLUGS)[number],
-      a.heading as string,
-      a.new_heading as string,
-      a.expected_version as number,
-    ),
-  move_section: (a) =>
-    moveSection(
-      a.doc_slug as (typeof VALID_SLUGS)[number],
-      a.heading as string,
-      a.new_position as number,
-      a.expected_version as number,
-    ),
+  update_section: (a) => {
+    const update = sectionUpdate.parse(a);
+    const { doc_slug, heading, expected_version } = update;
+    if ("new_heading" in update)
+      return renameSection(
+        doc_slug,
+        heading,
+        update.new_heading,
+        expected_version,
+      );
+    if ("new_position" in update)
+      return moveSection(
+        doc_slug,
+        heading,
+        update.new_position,
+        expected_version,
+      );
+    return patchSection(
+      doc_slug,
+      heading,
+      update.content,
+      expected_version,
+      update.captured_by,
+    );
+  },
   delete_section: (a) =>
     deleteSection(
       a.doc_slug as (typeof VALID_SLUGS)[number],
@@ -115,8 +168,10 @@ const TOOLS: Record<
 
   // Doc-level lifecycle (SPRINT-105). trash → hides doc from all reads;
   // restore → brings it back; delete → hard removal, requires confirm=true.
-  trash_doc: (a) => trashDoc(a.doc_slug as (typeof VALID_SLUGS)[number]),
-  restore_doc: (a) => restoreDoc(a.doc_slug as (typeof VALID_SLUGS)[number]),
+  set_doc_status: (a) => {
+    const { doc_slug, status } = docStatus.parse(a);
+    return status === "trashed" ? trashDoc(doc_slug) : restoreDoc(doc_slug);
+  },
   delete_doc: (a) =>
     deleteDoc(
       a.doc_slug as (typeof VALID_SLUGS)[number],
@@ -139,21 +194,22 @@ const TOOLS: Record<
   "dashboard.delete_card": (a) => deleteDashboardCard(a.key as string),
 
   // Testimonials — pure-data reads. Server never summarises or drafts.
-  "testimonials.list_public": async (a) => {
+  "testimonials.list": async (a) => {
     if (a.event_id === undefined) return listPublicTestimonials();
     if (typeof a.event_id !== "string" || !a.event_id.trim())
       throw Error("Expected a public event ID");
     const { eventQuotes } = await import("@/lib/event-quotes");
     return eventQuotes(a.event_id);
   },
-  "testimonials.list_all": async () => listPublicTestimonials(),
   "testimonials.get": (a) => getTestimonial(a.id as string),
-  "testimonials.set_headline": (a) =>
-    setTestimonialHeadline(a.id as string, a.headline as string),
-  "testimonials.set_featured": (a) =>
-    setTestimonialFeatured(a.id as string, a.featured as boolean),
-  "testimonials.set_keywords": (a) =>
-    setTestimonialKeywords(a.id as string, a.keywords as string[]),
+  "testimonials.update": (a) => {
+    const update = testimonialUpdate.parse(a);
+    if ("featured" in update)
+      return setTestimonialFeatured(update.id, update.featured);
+    if ("headline" in update)
+      return setTestimonialHeadline(update.id, update.headline);
+    return setTestimonialKeywords(update.id, update.keywords);
+  },
   "testimonials.aggregate_keywords": (a) =>
     getAggregateKeywords((a.limit as number | undefined) ?? 5),
 
@@ -266,7 +322,7 @@ const TOOL_SCHEMAS = [
   {
     name: "list_docs",
     description:
-      "List the 6 Whatelz doc slugs with their current section count and most recent updated_at.",
+      "List the Whatelz doc slugs with their current section count and most recent updated_at.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -282,7 +338,7 @@ const TOOL_SCHEMAS = [
   {
     name: "read_section",
     description:
-      "Read a section's full content + version. Store the version for patch_section.",
+      "Read a section's full content + version. Store the version for update_section.",
     inputSchema: {
       type: "object",
       required: ["doc_slug", "heading"],
@@ -330,48 +386,10 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "patch_section",
-    description: "Replace a section's content. Requires expected_version.",
-    inputSchema: {
-      type: "object",
-      required: ["doc_slug", "heading", "content", "expected_version"],
-      properties: {
-        doc_slug: { type: "string", enum: VALID_SLUGS },
-        heading: { type: "string" },
-        content: { type: "string" },
-        expected_version: { type: "integer", minimum: 1 },
-      },
-    },
-  },
-  {
-    name: "rename_section",
+    name: "update_section",
     description:
-      "Rename a section. Requires expected_version. Fails on duplicate heading.",
-    inputSchema: {
-      type: "object",
-      required: ["doc_slug", "heading", "new_heading", "expected_version"],
-      properties: {
-        doc_slug: { type: "string", enum: VALID_SLUGS },
-        heading: { type: "string" },
-        new_heading: { type: "string" },
-        expected_version: { type: "integer", minimum: 1 },
-      },
-    },
-  },
-  {
-    name: "move_section",
-    description:
-      "Reorder a section. Insert-at-N semantics. Requires expected_version.",
-    inputSchema: {
-      type: "object",
-      required: ["doc_slug", "heading", "new_position", "expected_version"],
-      properties: {
-        doc_slug: { type: "string", enum: VALID_SLUGS },
-        heading: { type: "string" },
-        new_position: { type: "integer", minimum: 0 },
-        expected_version: { type: "integer", minimum: 1 },
-      },
-    },
+      "Replace content, rename a heading, or move a section to a zero-based position. Supply exactly one change per call with the current expected_version. Read the section again after a version conflict.",
+    inputSchema: schemaFor(sectionUpdate),
   },
   {
     name: "delete_section",
@@ -399,29 +417,15 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "trash_doc",
+    name: "set_doc_status",
     description:
-      "Soft-hide a whole doc by setting trashed_at on every is_current section. Idempotent. Doc disappears from list_docs / read_doc / read_section / list_sections. Restore with restore_doc.",
-    inputSchema: {
-      type: "object",
-      required: ["doc_slug"],
-      properties: { doc_slug: { type: "string", enum: VALID_SLUGS } },
-    },
-  },
-  {
-    name: "restore_doc",
-    description:
-      "Clear trashed_at on a previously trashed doc — sections reappear.",
-    inputSchema: {
-      type: "object",
-      required: ["doc_slug"],
-      properties: { doc_slug: { type: "string", enum: VALID_SLUGS } },
-    },
+      "Set status to trashed to hide the document from reads or active to restore it. Preserves sections and version history. Repeating the same status has no effect.",
+    inputSchema: schemaFor(docStatus),
   },
   {
     name: "delete_doc",
     description:
-      "Hard-delete every section (current + historical) of a doc plus its version history. Requires confirm=true — refuses otherwise. Irreversible. Prefer trash_doc unless truly destroying.",
+      "Hard-delete every section (current + historical) of a doc plus its version history. Requires confirm=true — refuses otherwise. Irreversible. Prefer set_doc_status with status trashed to keep recovery possible.",
     inputSchema: {
       type: "object",
       required: ["doc_slug", "confirm"],
@@ -489,19 +493,13 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "testimonials.list_public",
+    name: "testimonials.list",
     description:
       "Read all published + approved testimonials (the ones live on the site). Returns public quotes and keywords without contact or moderation data. Filter by community session ID with event_id.",
     inputSchema: {
       type: "object",
       properties: { event_id: { type: "string", minLength: 1 } },
     },
-  },
-  {
-    name: "testimonials.list_all",
-    description:
-      "Compatibility alias for published, approved testimonial excerpts.",
-    inputSchema: { type: "object", properties: {} },
   },
   {
     name: "testimonials.get",
@@ -514,52 +512,10 @@ const TOOL_SCHEMAS = [
     },
   },
   {
-    name: "testimonials.set_headline",
+    name: "testimonials.update",
     description:
-      "Persist a one-liner editorial headline for a testimonial. Displayed as the card title on /testimonials. Never rewrites the raw quote or quote_answers — distill their voice, don't fabricate. Refuses rows with status='incomplete' (those have live email tokens tied to the raw prefill).",
-    inputSchema: {
-      type: "object",
-      required: ["id", "headline"],
-      properties: {
-        id: { type: "string" },
-        headline: {
-          type: "string",
-          description:
-            "Short summary, ideally 40-80 chars. Pass empty string to clear.",
-        },
-      },
-    },
-  },
-  {
-    name: "testimonials.set_featured",
-    description:
-      "Toggle whether a testimonial appears on the homepage marquee. Unfeatured rows still appear on /testimonials — only the homepage set shrinks. Use for editorial curation. Refuses rows with status='incomplete'.",
-    inputSchema: {
-      type: "object",
-      required: ["id", "featured"],
-      properties: {
-        id: { type: "string" },
-        featured: { type: "boolean" },
-      },
-    },
-  },
-  {
-    name: "testimonials.set_keywords",
-    description:
-      "Curate the keyword tags (character / capability / impact) for one testimonial. Displayed as pill tags on the individual testimonial page, aggregated across published rows for the /testimonials header. Stopwords to avoid: 'AI', 'Edmund', framing verbs ('work', 'workshop', 'session', 'training', 'mentor'), filler adjectives ('great', 'nice', 'good'). Keep: character traits ('perseverance', 'curious', 'patient'), capabilities ('teaches', 'ships', 'AI-native'), impact ('clarity', 'confidence', 'momentum'). Aim for 3-5 keywords per testimonial. Refuses rows with status='incomplete'.",
-    inputSchema: {
-      type: "object",
-      required: ["id", "keywords"],
-      properties: {
-        id: { type: "string" },
-        keywords: {
-          type: "array",
-          items: { type: "string" },
-          minItems: 0,
-          maxItems: 10,
-        },
-      },
-    },
+      "Curate one testimonial by id. Supply exactly one permitted field per call. Headline and keywords require write access. Featured requires feature access. Preserves the original quote and refuses incomplete submissions.",
+    inputSchema: schemaFor(testimonialUpdate),
   },
   {
     name: "testimonials.aggregate_keywords",
@@ -591,71 +547,30 @@ const TOOL_SCHEMAS = [
   },
 ];
 
-// Per-verb scope mapping. Every write verb requires a resource:write scope;
-// every read verb requires a resource:read scope. Wildcards (`blog:*`, `*`)
-// satisfy narrower scopes. `initialize`, `tools/list`, and `describe_tools`
-// are introspection-only and require only a valid (any-scope) token.
-const TOOL_SCOPES: Record<string, string> = {
-  "community.overview": "events:read",
-  "reports.list": "reports:read",
-  "reports.create": "reports:write",
-  "reels.list_clips": "reels:read",
-  social_prepare_post: "social:prepare",
-  social_publish_post: "social:publish",
-  // website-docs
-  list_docs: "docs:read",
-  list_sections: "docs:read",
-  read_section: "docs:read",
-  read_doc: "docs:read",
-  list_recent_changes: "docs:read",
-  create_section: "docs:write",
-  append_section: "docs:write",
-  patch_section: "docs:write",
-  rename_section: "docs:write",
-  move_section: "docs:write",
-  delete_section: "docs:write",
-  trash_doc: "docs:write",
-  restore_doc: "docs:write",
-  delete_doc: "docs:write",
-  // dashboard
-  "dashboard.list_cards": "dashboard:read",
-  "dashboard.upsert_card": "dashboard:write",
-  "dashboard.delete_card": "dashboard:write",
-  // testimonials
-  "testimonials.list_public": "testimonials:read",
-  "testimonials.list_all": "testimonials:read",
-  "testimonials.get": "testimonials:read",
-  "testimonials.aggregate_keywords": "testimonials:read",
-  "testimonials.set_headline": "testimonials:write",
-  "testimonials.set_keywords": "testimonials:write",
-  "testimonials.set_featured": "testimonials:feature",
-  // services
-  // command center
-  "system.metrics": "system:read",
-  // quiz
-};
-
-// Verbs whose success we push to audit_log. Reads are omitted — audit is
-// meant for "who changed what" not "who read what."
-const WRITE_VERBS = new Set([
-  "reports.create",
-  "social_prepare_post",
-  "social_publish_post",
-  "create_section",
-  "append_section",
-  "patch_section",
-  "rename_section",
-  "move_section",
-  "delete_section",
-  "trash_doc",
-  "restore_doc",
-  "delete_doc",
-  "dashboard.upsert_card",
-  "dashboard.delete_card",
-  "testimonials.set_headline",
-  "testimonials.set_keywords",
-  "testimonials.set_featured",
-]);
+// A feature-only grant and an editorial grant expose different operations.
+// Discovery and describe_tools both advertise only fields the caller may edit.
+function toolsFor(scopes: readonly string[]) {
+  const write = matchesScope("testimonials:write", scopes);
+  const feature = matchesScope("testimonials:feature", scopes);
+  const schemas =
+    write === feature
+      ? TOOL_SCHEMAS
+      : TOOL_SCHEMAS.map((t) =>
+          t.name === "testimonials.update"
+            ? {
+                ...t,
+                inputSchema: schemaFor(
+                  feature ? featureUpdate : editorialUpdate,
+                ),
+              }
+            : t,
+        );
+  const allowed = (action: string) =>
+    Object.hasOwn(TOOL_SCOPES, action) &&
+    (matchesScope(TOOL_SCOPES[action], scopes) ||
+      (action === "testimonials.update" && feature));
+  return { schemas, allowed };
+}
 
 function unauthorized(req: NextRequest, message: string) {
   const resourceMetadata = `${mcpOrigin(req)}/.well-known/oauth-protected-resource/mcp`;
@@ -671,6 +586,7 @@ function unauthorized(req: NextRequest, message: string) {
 }
 
 export async function POST(req: NextRequest) {
+  const started = Date.now();
   if (!mcpOrigin(req)) return new Response(null, { status: 404 });
   const authHeader = req.headers.get("authorization") ?? "";
   const bearer = /^Bearer\s+(\S+)$/.exec(authHeader);
@@ -711,6 +627,8 @@ export async function POST(req: NextRequest) {
   }
 
   const { id, method, params } = body;
+  const attempt = method === "tools/call" ? usageAttempt(params) : null;
+  let ok = false;
 
   try {
     if (method === "initialize") {
@@ -745,21 +663,16 @@ export async function POST(req: NextRequest) {
     }
 
     if (method === "tools/call") {
-      const resolved = resolveCall(
-        params,
-        TOOL_SCHEMAS,
-        WRITE_VERBS,
-        (action) =>
-          Object.hasOwn(TOOL_SCOPES, action) &&
-          matchesScope(TOOL_SCOPES[action], token.scopes),
-      );
+      const { schemas, allowed } = toolsFor(token.scopes);
+      const resolved = resolveCall(params, schemas, WRITE_VERBS, allowed);
       if ("error" in resolved)
         return NextResponse.json({
           jsonrpc: "2.0",
           id,
           error: { code: -32602, message: resolved.error },
         });
-      if ("value" in resolved)
+      if ("value" in resolved) {
+        ok = true;
         return NextResponse.json({
           jsonrpc: "2.0",
           id,
@@ -767,6 +680,7 @@ export async function POST(req: NextRequest) {
             content: [{ type: "text", text: JSON.stringify(resolved.value) }],
           },
         });
+      }
       const { name, args } = resolved;
       const handler = TOOLS[name];
       if (
@@ -783,7 +697,10 @@ export async function POST(req: NextRequest) {
 
       // Scope check. `describe_tools` is introspection-only — any active
       // token can hit it; everything else requires the mapped scope.
-      const requiredScope = TOOL_SCOPES[name];
+      const requiredScope =
+        name === "testimonials.update" && Object.hasOwn(args, "featured")
+          ? "testimonials:feature"
+          : TOOL_SCOPES[name];
       if (requiredScope && !matchesScope(requiredScope, token.scopes)) {
         return NextResponse.json({
           jsonrpc: "2.0",
@@ -798,11 +715,8 @@ export async function POST(req: NextRequest) {
       let result =
         name === "describe_tools"
           ? {
-              tools: TOOL_SCHEMAS.filter(
-                (t) =>
-                  t.name === "describe_tools" ||
-                  (Object.hasOwn(TOOL_SCOPES, t.name) &&
-                    matchesScope(TOOL_SCOPES[t.name], token.scopes)),
+              tools: schemas.filter(
+                (t) => t.name === "describe_tools" || allowed(t.name),
               ),
             }
           : await handler(args, token.user_id);
@@ -815,26 +729,27 @@ export async function POST(req: NextRequest) {
           ? result.map(publicQuote).filter(Boolean)
           : publicQuote(result);
       }
-      if (WRITE_VERBS.has(name)) {
-        void recordAudit({
-          tokenId: token.id,
-          actorType: "token",
-          actorId: token.id,
-          action: name,
-          resourceType: "mcp_verb",
-          resourceId: name,
-          ip,
-          userAgent,
-        });
-      }
-
-      return NextResponse.json({
+      const response = NextResponse.json({
         jsonrpc: "2.0",
         id,
-        result: {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-        },
+        result: { content: [{ type: "text", text: JSON.stringify(result) }] },
       });
+      ok = actionSucceeded(result);
+      if (ok && WRITE_VERBS.has(name)) {
+        after(() =>
+          recordAudit({
+            tokenId: token.id,
+            actorType: "token",
+            actorId: token.id,
+            action: resolved.alias ?? name,
+            resourceType: "mcp_verb",
+            resourceId: resolved.alias ?? name,
+            ip,
+            userAgent,
+          }),
+        );
+      }
+      return response;
     }
 
     return NextResponse.json({
@@ -843,12 +758,32 @@ export async function POST(req: NextRequest) {
       error: { code: -32601, message: `Method not found: ${method}` },
     });
   } catch (e: unknown) {
+    if (e instanceof z.ZodError)
+      return NextResponse.json({
+        jsonrpc: "2.0",
+        id,
+        error: {
+          code: -32602,
+          message: "Invalid arguments. Use discover for the schema.",
+        },
+      });
     const message = e instanceof Error ? e.message : "Internal error";
     return NextResponse.json({
       jsonrpc: "2.0",
       id,
       error: { code: -32603, message },
     });
+  } finally {
+    if (attempt) {
+      const event = usageEvent(
+        token,
+        attempt,
+        userAgent,
+        ok,
+        Date.now() - started,
+      );
+      after(() => recordAudit(event));
+    }
   }
 }
 

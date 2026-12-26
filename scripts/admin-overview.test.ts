@@ -231,6 +231,14 @@ test("local metrics use real accounts, unknown revenue/workspaces and propagate 
           from: (table: string) => {
             const builder = {
               select: () => builder,
+              or: (value: string) => {
+                calls.push({ table, key: "or", value });
+                return builder;
+              },
+              neq: (key: string, value: unknown) => {
+                calls.push({ table, key: "neq:" + key, value });
+                return builder;
+              },
               eq: (key: string, value: unknown) => {
                 calls.push({ table, key, value });
                 return builder;
@@ -256,6 +264,28 @@ test("local metrics use real accounts, unknown revenue/workspaces and propagate 
   assert.equal(data.business.signups_7d, 2);
   assert.equal(data.business.dau, 2);
   assert.equal(data.usage.website_visitors_24h, 7);
+  assert.ok(
+    calls.some(
+      (c) =>
+        c.table === "audit_log" &&
+        c.key === "or" &&
+        c.value ===
+          "resource_type.is.null,resource_type.not.in.(admin_visit,mcp_usage)",
+    ),
+  );
+  assert.ok(
+    calls.some(
+      (c) =>
+        c.table === "audit_log" &&
+        c.key === "neq:action" &&
+        c.value === "mcp:client",
+    ),
+  );
+  assert.ok(
+    !Object.keys(data.usage).some(
+      (k) => k.startsWith("newsletter") || k === "services_live",
+    ),
+  );
   assert.equal(data.business.arr_usd, null);
   assert.equal(data.business.active_workspaces, null);
   assert.ok(

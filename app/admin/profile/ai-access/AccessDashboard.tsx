@@ -2,7 +2,14 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, RefreshCw, ShieldAlert } from "lucide-react";
+import AdminLink from "@/components/admin/AdminLink";
+import { adminUrl } from "@/lib/admin-url";
+import {
+  ChartNoAxesColumn,
+  ChevronDown,
+  RefreshCw,
+  ShieldAlert,
+} from "lucide-react";
 import type { AccessSession } from "@/lib/auth/ai-access";
 import { useAdminPreferences } from "@/components/admin/AdminPreferences";
 
@@ -89,8 +96,16 @@ export function AccessDashboard({ snapshot }: { snapshot: Snapshot | null }) {
 
   return (
     <section className="text-zinc-900">
-      <header className="flex items-center justify-between gap-4 pt-2">
+      <header className="flex items-center justify-between gap-1 pt-2 flex-wrap">
         <h1 className="access-heading">{t("AI access")}</h1>
+        <AdminLink
+          prefetch={false}
+          href={adminUrl("/admin/profile/ai-access?tab=usage")}
+          className="ml-auto flex min-h-11 items-center gap-1.5 rounded-xl bg-yellow-300 px-3 text-sm font-semibold"
+        >
+          <ChartNoAxesColumn size={17} aria-hidden />
+          {t("Usage")}
+        </AdminLink>
         <button
           type="button"
           className="flex items-center gap-2 rounded-lg px-3 text-sm hover:underline disabled:opacity-50"

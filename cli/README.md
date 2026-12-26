@@ -40,17 +40,29 @@ whatelz profiles                        # list all local profiles
 ```bash
 whatelz verbs                                # list every MCP verb + description
 whatelz whoami                               # confirm auth + ping the MCP
-whatelz call testimonials.list_public        # call a verb, args default to {}
-whatelz call dashboard.upsert_card --args '{"key":"foo","title":"Foo","body_markdown":"..."}'
+whatelz call testimonials.list        # call a verb, args default to {}
+whatelz call reports.list
 whatelz logout                               # remove local token
 ```
 
 Pipe to `jq` for token conservation:
 
 ```bash
-whatelz call testimonials.list_public | jq '.[] | { id, headline, author_name }'
-whatelz call dashboard.list_cards | jq '.[] | { key, updated_at }'
+whatelz call testimonials.list | jq '.[] | { id, headline, keywords }'
+whatelz call reports.list | jq '.[] | { title, created_at }'
 ```
+
+### Measuring usage
+
+Use [Profile → AI access → Usage](https://admin.whatelz.ai/profile/ai-access?tab=usage) to review MCP actions and Admin visits. The review uses Singapore calendar dates. Monitoring begins with the first recorded activity on each surface. Legacy action names count toward their consolidated action.
+
+For an automated audit, set `audit: true` alongside `action` and `arguments` on the compact read or write call. For example
+
+```bash
+whatelz call read --args '{"action":"testimonials.list","arguments":{},"audit":true}'
+```
+
+Direct MCP clients can set `params._meta["whatelz.ai/purpose"]` to `"audit"`. This separates usage metrics only. All permissions and side effects still apply. Discovery is always counted separately. Other unmarked calls count as ordinary use.
 
 ## Claude Code MCP registration
 
