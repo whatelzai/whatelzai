@@ -367,11 +367,6 @@
   .focused-header .wordmark {
     font-size: 26px;
   }
-  .focused-header .theme-toggle {
-    margin-left: auto;
-    width: 38px;
-    height: 38px;
-  }
   .focused-header .primary-nav {
     order: 3;
     flex-basis: 100%;

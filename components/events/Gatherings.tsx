@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { Spotlight } from "./Spotlight";
 import { publicEventNow } from "@/lib/public-events/catalog-server";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -12,28 +14,40 @@ import "./gatherings.css";
 
 const copy = {
   running: {
+    heading: "A run that ends over supper.",
     intro:
-      "Run with us at Bishan–Ang Mo Kio Park, then pull up a chair for supper. The conversation often starts on the path.",
-    who: "Come if you enjoy running and would like familiar faces to run with after work. You can come alone, and you’re welcome to head home before dinner.",
-    plan: "We meet in the park, introduce ourselves and go over the route before setting off. Afterwards, anyone who’s hungry can join for dinner or supper.",
+      "Meet up to nine other runners in Bishan on Tuesday night. Come solo, then swap stories over a late bite.",
+    who: "A regular run can be hard to organise with busy friends. Pick a Tuesday, lace up and meet us in the park. You don’t need to bring a running partner.",
+    plan: "We’ll introduce ourselves and go over the route before we head out. Afterwards, join us for dinner or supper, or head home straight from the park.",
     bring:
-      "Wear running shoes and something visible after dark. Bring water and money for your own meal. The run itself is free.",
+      "Wear something visible after dark and bring water. The run is free. If you stay for food, just pay for your own meal.",
+    question: "How far are we running?",
+    answer:
+      "We’ll confirm the route, distance and exact meeting point before the run. Check the session page for updates.",
   },
   training: {
+    heading: "Bring a task. Try it with AI.",
     intro:
-      "Bring a question about AI or a task you keep putting off. On Thursdays in Paya Lebar, we work through real examples together.",
-    who: "AI Sharing is free and suits curious beginners. Come watch a demo and ask questions. Choose the S$20 training if you want guided practice on your own laptop.",
-    plan: "For training, check in from 7 pm. From 7:30 to 9:30 pm, try a task, compare results with the group and refine what you asked the tool to do.",
+      "What takes you an hour every week? Bring an example to Paya Lebar on Thursday. See how AI handles it and learn how to check the result.",
+    who: "Curious about AI? Join a free sharing session for a live demo and questions with up to 30 people. You can come with just a question.",
+    plan: "Want hands-on help? Training costs S$20 and is limited to 10 people. Check in at 7 pm and practise on your laptop from 7:30 to 9:30 pm.",
     bring:
-      "Bring a question for sharing or a charged laptop for training. Choose a sample task you can discuss without sharing confidential information.",
+      "Try turning rough notes into a follow-up email, then check names, dates and missing details. Bring a sample you can share without exposing private information.",
+    question: "Do I need to take both sessions?",
+    answer:
+      "No. Choose free AI Sharing for a demonstration or paid AI Training for guided practice. The next date shows which format is running.",
   },
   books: {
+    heading: "Make time for one more chapter.",
     intro:
-      "Pack a book and breakfast. We’ll meet under the trees at Bishan–Ang Mo Kio Park for a quiet Saturday morning with other readers.",
-    who: "Come if you want time to read or someone to swap recommendations with. Start a new novel or pick up where you left off. There’s no assigned book.",
-    plan: "We settle in together and read our own books. Over breakfast, share a line that stayed with you or just listen to what others are reading.",
+      "Start Saturday with your book, breakfast and a little company under the trees in Bishan. Read at your own pace with up to nine other readers.",
+    who: "Bring the book you’ve barely started or the one you can’t put down. Any language or genre is welcome. There’s no reading list to catch up on.",
+    plan: "We’ll settle in on the grass and read quietly. Over breakfast, tell us about a favourite line or listen for the next book to add to your shelf.",
     bring:
-      "Bring a book in any language, a mat or towel, water and your own breakfast. An e-reader is welcome too.",
+      "Pack a book or e-reader, a mat or towel, water and your own breakfast. The picnic is free to join.",
+    question: "Will I have to speak to the group?",
+    answer:
+      "Sharing is optional. Come for the quiet reading time and join the conversation when you feel like it.",
   },
 };
 export const keys = Object.keys(gatherings) as Activity[];
@@ -51,61 +65,43 @@ export function HomeEvents() {
   const next = nextCommunitySessions(publicEventNow());
   return (
     <main className="g-page">
-      <header className="g-intro">
-        <h1>Meet people in Singapore.</h1>
-        <p>
-          Come on your own. Join us for a run, try AI together or spend a
-          morning reading in the park.
-        </p>
-      </header>
-      <div className="g-grid">
-        {keys.map((key) => {
-          const s = gatherings[key],
-            e = next.find((e) => e.key === key),
-            path = "/events/" + s.slug;
-          return (
-            <article key={key}>
-              <Link href={path} className="g-cover">
-                <Scene activity={key} />
-                <h2>
-                  {s.label} <ArrowUpRight aria-hidden />
-                </h2>
-              </Link>
-              <p>
-                {s.day} · {s.timeLabel} <br />
-                {s.venue}
-              </p>
-              <p>
-                {key === "training"
-                  ? "Free AI Sharing or S$20 hands-on training. Check the next session below."
-                  : key === "books"
-                    ? "Read your own book over breakfast, then trade recommendations."
-                    : "Meet for an evening run and stay for supper if you like."}
-              </p>
-              <Link className="g-more" href={path}>
-                What to expect →
-              </Link>
-              {e ? (
-                <div className="g-action">
-                  <strong>
-                    {e.dateLabel} ·{" "}
-                    {e.kind === "training"
-                      ? "Training"
-                      : e.kind === "sharing"
-                        ? "Sharing"
-                        : s.label}
-                  </strong>
-                  <Join event={e} />
-                </div>
-              ) : (
-                <p>New dates coming soon.</p>
-              )}
-            </article>
-          );
-        })}
+      <div className="spot-wrap">
+        <Spotlight events={next} />
+        <figure className="past-image">
+          <Image
+            src="/images/events/workshop-november.webp"
+            width={960}
+            height={1280}
+            sizes="(max-width:800px) 95vw, 500px"
+            priority
+            alt="The workshop presenter speaking into a headset"
+          />
+          <figcaption>
+            Money Mindset × AI Skillset · 12 November 2026
+          </figcaption>
+        </figure>
       </div>
+      <section id="gatherings">
+        <h2>Three ways to join us</h2>
+        <div className="g-grid">
+          {keys.map((k) => (
+            <article key={k}>
+              <Link className="g-cover" href={"/events/" + gatherings[k].slug}>
+                <Scene activity={k} />
+                <h3>
+                  {gatherings[k].label}
+                  <ArrowUpRight aria-hidden />
+                </h3>
+                <p>
+                  {gatherings[k].day} · {gatherings[k].venue}
+                </p>
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
       <Link className="g-more" href="/events">
-        View the events calendar →
+        View the calendar →
       </Link>
     </main>
   );
@@ -116,18 +112,25 @@ export function Series({ activity }: { activity: Activity }) {
     e = nextCommunitySessions(publicEventNow()).find((e) => e.key === activity);
   return (
     <main className="g-page">
-      <Link className="g-more" href="/events">
-        ← All events
-      </Link>
       <section className="g-feature">
         <div>
-          <h1>{activity === "training" ? "Thursday AI Sessions" : s.title}</h1>
+          <div className="g-series-name">
+            {activity === "training" ? "Thursday AI Sessions" : s.title}
+          </div>
+          <h1>{c.heading}</h1>
           <p>{c.intro}</p>
           {e ? (
             <>
-              <strong>
-                {e.dateLabel} · {e.timeLabel} SGT
-              </strong>
+              <div className="g-facts">
+                <strong>
+                  {e.dateLabel} · {e.timeLabel} SGT
+                </strong>
+                <br />
+                {e.venue}, Singapore
+                <br />
+                {activity === "training" ? e.title + " · " : ""}
+                {e.capacity} places total
+              </div>
               <Join event={e} />
             </>
           ) : (
@@ -138,9 +141,12 @@ export function Series({ activity }: { activity: Activity }) {
       </section>
       <div className="g-grid">
         {[
-          ["Who it’s for", c.who],
-          ["How it works", c.plan],
-          ["What to bring", c.bring],
+          [activity === "training" ? "Free sharing" : "Who it’s for", c.who],
+          [activity === "training" ? "S$20 training" : "How it works", c.plan],
+          [
+            activity === "training" ? "One task to try" : "What to bring",
+            c.bring,
+          ],
         ].map(([h, p]) => (
           <section key={h}>
             <h2>{h}</h2>
@@ -148,6 +154,10 @@ export function Series({ activity }: { activity: Activity }) {
           </section>
         ))}
       </div>
+      <details className="g-faq">
+        <summary>{c.question}</summary>
+        <p>{c.answer}</p>
+      </details>
       {e && (
         <aside className="g-band">
           <div>

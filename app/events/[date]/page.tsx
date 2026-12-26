@@ -20,15 +20,43 @@ type Props = { params: Promise<{ date: string }> };
 export async function generateMetadata({ params }: Props) {
   const { date } = await params;
   const k = seriesKey(date);
-  if (k)
+  if (k) {
+    const series = gatherings[k];
+    const title = series.day + " " + series.label + " in Singapore";
+    const description = {
+      running:
+        "Join a free run at Bishan–Ang Mo Kio Park and stay for supper. Come solo or with a friend.",
+      training:
+        "Free AI Sharing or S$20 hands-on AI Training in Paya Lebar. Bring a question or a task.",
+      books:
+        "Bring your own book and breakfast to Bishan–Ang Mo Kio Park. Read together on Saturday mornings for free.",
+    }[k];
+    const url = "https://whatelz.ai/events/" + date;
+    const images = [
+      "https://whatelz.ai/api/og?" +
+        new URLSearchParams({
+          title: series.day + " " + series.label,
+          subtitle:
+            series.venue +
+            " · " +
+            series.timeLabel +
+            " · " +
+            (k === "training" ? "Free sharing or S$20 training" : "Free"),
+        }),
+    ];
     return {
-      title: gatherings[k].day + " " + gatherings[k].label + " in Singapore",
-      description:
-        k === "training"
-          ? "Free AI Sharing and S$20 hands-on AI Training in Paya Lebar."
-          : gatherings[k].note,
-      alternates: { canonical: "https://whatelz.ai/events/" + date },
+      title,
+      description,
+      alternates: { canonical: url },
+      openGraph: { title, description, url, images, type: "website" as const },
+      twitter: {
+        card: "summary_large_image" as const,
+        title,
+        description,
+        images,
+      },
     };
+  }
   const session = communityById(date, publicEventNow());
   if (session)
     return {
