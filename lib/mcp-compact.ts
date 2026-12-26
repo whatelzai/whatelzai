@@ -1,3 +1,4 @@
+import { canonicalAction } from "./mcp-actions";
 type Args = Record<string, unknown>;
 type Tool = { name: string; description: string; inputSchema: object };
 const object = (v: unknown): v is Args =>
@@ -10,13 +11,13 @@ const invoke = {
   properties: {
     action,
     arguments: { type: "object" },
+    audit: { type: "boolean" },
   },
 };
 export const compactTools = [
   {
     name: "discover",
-    description:
-      "List actions, search by query or group, or get a schema by action.",
+    description: "List, search or inspect actions.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -31,14 +32,14 @@ export const compactTools = [
   },
   {
     name: "read",
-    description: "Read using the discovered schema.",
+    description: "Read. Set audit=true for audits.",
     inputSchema: invoke,
     annotations: { readOnlyHint: true },
   },
   {
     name: "write",
     description:
-      "Write using the discovered schema. Confirm the target before deleting, sending or publishing.",
+      "Confirm before deleting, sending or publishing. Set audit=true for audits.",
     inputSchema: invoke,
     annotations: {
       readOnlyHint: false,
@@ -52,7 +53,10 @@ export function resolveCall(
   tools: Tool[],
   writes: Set<string>,
   allowed: (name: string) => boolean,
-): { name: string; args: Args } | { value: unknown } | { error: string } {
+):
+  | { name: string; args: Args; alias?: string }
+  | { value: unknown }
+  | { error: string } {
   const invalid = {
     error: "Invalid tool or arguments. Use discover for available actions.",
   };
@@ -127,18 +131,44 @@ export function resolveCall(
       }));
     return { value: { matches } };
   }
-  if (name === "read" || name === "write") {
-    const tool = tools.find((t) => t.name === args.action);
-    if (
-      !tool ||
-      tool.name === "describe_tools" ||
-      group(tool) !== name ||
-      !object(args.arguments) ||
-      Object.keys(args).some((k) => k !== "action" && k !== "arguments")
-    )
-      return invalid;
-    return { name: tool.name, args: args.arguments };
+  // Accept legacy action names on compact and direct calls only. An alias
+  // cannot switch to another operation by changing its argument shape.
+  const wrapped = name === "read" || name === "write";
+  const action = wrapped ? args.action : name;
+  const input = wrapped ? args.arguments : args;
+  if (typeof action !== "string" || !object(input)) return invalid;
+  const canonical = canonicalAction(action);
+  const tool = tools.find((t) => t.name === canonical);
+  if (
+    !tool ||
+    (wrapped &&
+      (canonical === "describe_tools" ||
+        group(tool) !== name ||
+        (args.audit !== undefined && typeof args.audit !== "boolean") ||
+        Object.keys(args).some(
+          (k) => k !== "action" && k !== "arguments" && k !== "audit",
+        )))
+  )
+    return invalid;
+  if (canonical === action) return { name: canonical, args: input };
+
+  const requiredField: Record<string, string> = {
+    patch_section: "content",
+    rename_section: "new_heading",
+    move_section: "new_position",
+    "testimonials.set_headline": "headline",
+    "testimonials.set_featured": "featured",
+    "testimonials.set_keywords": "keywords",
+  };
+  if (requiredField[action] && !Object.hasOwn(input, requiredField[action]))
+    return invalid;
+  if (canonical === "set_doc_status") {
+    if (Object.hasOwn(input, "status")) return invalid;
+    return {
+      name: canonical,
+      alias: action,
+      args: { ...input, status: action === "trash_doc" ? "trashed" : "active" },
+    };
   }
-  // Direct calls remain available for existing CLI versions.
-  return tools.some((t) => t.name === name) ? { name, args } : invalid;
+  return { name: canonical, alias: action, args: input };
 }

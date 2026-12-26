@@ -872,10 +872,43 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   const mocks = Object.fromEntries(imports.map((i) => [i.fileName, {}]));
   const scopes = ["docs:read"];
   const audit: string[] = [];
+  const usage: { action: string; payload: { ok: boolean; audit: boolean } }[] =
+    [];
   const hints: unknown[] = [];
   let writes = 0;
+  const mutations: unknown[][] = [];
+  const record =
+    (op: string) =>
+    async (...args: unknown[]) => {
+      mutations.push([op, ...args]);
+      return {
+        published: true,
+        status: "approved",
+        quote: "quote",
+        author_email: "private",
+      };
+    };
+  const actions = await import("../lib/mcp-actions");
+
   const route = load(file, {
     ...mocks,
+    zod: await import("zod"),
+    "@/lib/mcp-actions": actions,
+    "@/lib/mcp-usage": await import("../lib/mcp-usage"),
+    "@/lib/testimonials": {
+      listPublicTestimonials: async () => [
+        {
+          published: true,
+          status: "approved",
+          quote: "public",
+          author_email: "private",
+        },
+        { published: false, status: "pending", quote: "private" },
+      ],
+      setTestimonialHeadline: record("headline"),
+      setTestimonialKeywords: record("keywords"),
+      setTestimonialFeatured: record("featured"),
+    },
     "@/lib/nm-mcp": await import("../lib/nm-mcp"),
     "@/lib/mcp-compact": await import("../lib/mcp-compact"),
     "@/lib/auth/scopes": await import("../lib/auth/scopes"),
@@ -893,15 +926,24 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
       checkTokenRateLimit: () => ({ allowed: true }),
     },
     "@/lib/auth/audit": {
-      recordAudit: (event: { action: string }) =>
-        event.action === "mcp:client"
-          ? hints.push(event)
-          : audit.push(event.action),
+      recordAudit: (
+        event: (typeof usage)[number] & { resourceType: string },
+      ) =>
+        event.resourceType === "mcp_usage"
+          ? usage.push(event)
+          : event.action === "mcp:client"
+            ? hints.push(event)
+            : audit.push(event.action),
     },
     "@/lib/website-docs": {
       VALID_SLUGS: ["TEST"],
       listDocs: async () => ["TEST"],
       appendSection: async () => ++writes,
+      patchSection: record("patch"),
+      renameSection: record("rename"),
+      moveSection: record("move"),
+      trashDoc: record("trash"),
+      restoreDoc: record("restore"),
     },
   });
   async function request(method: string, params: unknown) {
@@ -945,6 +987,18 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
   };
   assert.equal((await call("write", args)).error.code, -32001);
   assert.equal(writes, 0);
+  assert.deepEqual(
+    usage.map((e) => [e.action, e.payload.ok, e.payload.audit]),
+    [
+      ["discover", true, true],
+      ["list_docs", true, false],
+      ["list_docs", true, false],
+      ["append_section", false, false],
+    ],
+  );
+  await call("read", { action: "list_docs", arguments: {}, audit: true });
+  assert.equal(usage.at(-1)?.payload.audit, true);
+  assert.equal(usage.at(-1)?.payload.ok, true);
   scopes.push("*");
   for (const action of [
     "append_section",
@@ -992,6 +1046,135 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
     "service_events.list",
   ])
     assert.ok(!full.some((t: { name: string }) => t.name === name));
+  assert.deepEqual(
+    [...groups.read, ...groups.write].sort(),
+    Object.keys(actions.TOOL_SCOPES).sort(),
+  );
+  for (const alias of [
+    "patch_section",
+    "rename_section",
+    "move_section",
+    "restore_doc",
+    "trash_doc",
+    "testimonials.list_public",
+    "testimonials.list_all",
+    "testimonials.set_headline",
+    "testimonials.set_keywords",
+    "testimonials.set_featured",
+  ]) {
+    assert.ok(!full.some((t: { name: string }) => t.name === alias));
+    assert.ok(
+      full.some(
+        (t: { name: string }) => t.name === actions.canonicalAction(alias),
+      ),
+    );
+  }
+  const write = (action: string, input: unknown) =>
+    call("write", { action, arguments: input });
+  const doc = { doc_slug: "TEST" };
+  const section = { ...doc, heading: "a", expected_version: 2 };
+  for (const listAction of [
+    "testimonials.list",
+    "testimonials.list_all",
+    "testimonials.list_public",
+  ]) {
+    assert.deepEqual(
+      content(await call("read", { action: listAction, arguments: {} })),
+      [{ quote: "public" }],
+    );
+    assert.deepEqual(content(await call(listAction)), [{ quote: "public" }]);
+  }
+  for (const [action, input] of [
+    ["update_section", { ...section, new_heading: "b", new_position: 1 }],
+    ["update_section", { ...doc, heading: "a", content: "b" }],
+    ["patch_section", { ...section, new_position: 1 }],
+    ["set_doc_status", { ...doc, status: "deleted" }],
+    ["trash_doc", { ...doc, status: "active" }],
+    ["testimonials.update", { id: "a", featured: true, headline: "b" }],
+    ["testimonials.update", { id: "a", featured: "false" }],
+    ["testimonials.set_featured", { id: "a", headline: "b" }],
+  ] as const)
+    assert.equal((await write(action, input)).error.code, -32602);
+  assert.equal(mutations.length, 0);
+  await call("update_section", {
+    ...section,
+    content: "text",
+    captured_by: "test",
+  });
+  await write("rename_section", { ...section, new_heading: "b" });
+  await call("move_section", { ...section, new_position: 0 });
+  await write("set_doc_status", { ...doc, status: "trashed" });
+  await call("restore_doc", doc);
+  assert.deepEqual(mutations, [
+    ["patch", "TEST", "a", "text", 2, "test"],
+    ["rename", "TEST", "a", "b", 2],
+    ["move", "TEST", "a", 0, 2],
+    ["trash", "TEST"],
+    ["restore", "TEST"],
+  ]);
+  assert.deepEqual(
+    usage.slice(-5).map((e) => e.action),
+    [
+      "update_section",
+      "update_section",
+      "update_section",
+      "set_doc_status",
+      "set_doc_status",
+    ],
+  );
+  assert.deepEqual(audit.slice(-5), [
+    "update_section",
+    "rename_section",
+    "move_section",
+    "set_doc_status",
+    "restore_doc",
+  ]);
+  mutations.length = 0;
+  const change = "testimonials.update";
+  const updateSchema = async () =>
+    JSON.stringify(
+      content(await call("discover", { action: change })).inputSchema,
+    );
+  scopes.splice(0, scopes.length, "testimonials:feature");
+  assert.match(await updateSchema(), /featured/);
+  assert.doesNotMatch(await updateSchema(), /headline|keywords/);
+  assert.equal(
+    (await write(change, { id: "ID", headline: "text" })).error.code,
+    -32001,
+  );
+  assert.equal(
+    (await call("testimonials.set_keywords", { id: "ID", keywords: [] })).error
+      .code,
+    -32001,
+  );
+  assert.equal(
+    (await write(change, { id: "ID", featured: false, headline: "text" })).error
+      .code,
+    -32602,
+  );
+  assert.deepEqual(
+    content(await write(change, { id: "ID", featured: false })),
+    { quote: "quote" },
+  );
+  scopes.splice(0, scopes.length, "testimonials:write");
+  assert.doesNotMatch(await updateSchema(), /featured/);
+  assert.match(await updateSchema(), /headline/);
+  assert.equal(
+    (await write(change, { id: "ID", featured: true })).error.code,
+    -32001,
+  );
+  assert.equal(
+    (await call("testimonials.set_featured", { id: "ID", featured: false }))
+      .error.code,
+    -32001,
+  );
+  await write(change, { id: "ID", keywords: ["patient"] });
+  await call("testimonials.set_headline", { id: "ID", headline: "" });
+  assert.deepEqual(mutations, [
+    ["featured", "ID", false],
+    ["keywords", "ID", ["patient"]],
+    ["headline", "ID", ""],
+  ]);
   const policy = await import("../lib/auth/scopes");
   scopes.splice(0, scopes.length, ...policy.mcpAccess(["*"]).scopes);
   await request("initialize", { clientInfo: { name: "ChatGPT" } });

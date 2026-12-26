@@ -20,6 +20,11 @@ async function countRows(
   greaterOrEqual?: { column: string; value: string },
 ): Promise<number> {
   let q = supabaseAdmin.from(table).select("*", { count: "exact", head: true });
+  // Telemetry and MCP client handshakes are not writes to content.
+  if (table === "audit_log")
+    q = q
+      .or("resource_type.is.null,resource_type.not.in.(admin_visit,mcp_usage)")
+      .neq("action", "mcp:client");
   for (const [k, v] of Object.entries(where)) q = q.eq(k, v);
   if (greaterOrEqual) q = q.gte(greaterOrEqual.column, greaterOrEqual.value);
   const { count, error } = await q;
@@ -54,21 +59,14 @@ async function getUsageStats(): Promise<Record<string, number | null>> {
   const weekAgo = isoAgo(WEEK_MS);
 
   const [
-    subscribersConfirmed,
-    subscribersUnsub,
-    newsletterIssuesSent,
     blogPostsPublished,
     testimonialsPublic,
     testimonialsTotal,
-    servicesLive,
     auditWrites7d,
     visitors24h,
     visitors7d,
     visitors30d,
   ] = await Promise.all([
-    countRows("newsletter_subscribers", { status: "confirmed" }),
-    countRows("newsletter_subscribers", { status: "unsubscribed" }),
-    countRows("newsletter_issues", { status: "sent" }),
     countRows("blog_posts", { status: "published" }),
     supabaseAdmin
       .from("testimonials")
@@ -81,7 +79,6 @@ async function getUsageStats(): Promise<Record<string, number | null>> {
         return count;
       }),
     countRows("testimonials"),
-    countRows("services", { status: "live" }),
     countRows("audit_log", {}, { column: "created_at", value: weekAgo }),
     countRows("visitors", {}, { column: "last_seen", value: isoAgo(DAY_MS) }),
     countRows("visitors", {}, { column: "last_seen", value: weekAgo }),
@@ -89,13 +86,9 @@ async function getUsageStats(): Promise<Record<string, number | null>> {
   ]);
 
   return {
-    newsletter_subscribers_confirmed: subscribersConfirmed,
-    newsletter_subscribers_unsubscribed: subscribersUnsub,
-    newsletter_issues_sent: newsletterIssuesSent,
     blog_posts_published: blogPostsPublished,
     testimonials_public: testimonialsPublic,
     testimonials_total: testimonialsTotal,
-    services_live: servicesLive,
     audit_writes_7d: auditWrites7d,
     website_visitors_24h: visitors24h,
     website_visitors_7d: visitors7d,
