@@ -3,21 +3,10 @@ import { z } from "zod";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
 import { ensureUserRow } from "@/lib/users";
 import { storedWeosRole } from "@/lib/weos-role-server";
-import {
-  registerClient,
-  clientName,
-  escapeHtml,
-} from "@/lib/auth/oauth-client";
-import { resolveDocument, callbackMatches } from "@/lib/cimd";
+import { registerClient, escapeHtml } from "@/lib/auth/oauth-client";
+import { callback, resolveClient, label } from "@/lib/weos-client";
 import { databaseEvents, databaseHqh } from "@/lib/fcos/database-context";
-import {
-  origin,
-  resource,
-  scope,
-  callback,
-  tool,
-  sources,
-} from "@/lib/weos-mcp";
+import { origin, resource, scope, tool, sources } from "@/lib/weos-mcp";
 
 const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -41,15 +30,14 @@ const args = z
 
 async function rpc(req: Request) {
   const from = req.headers.get("origin");
-  if (from && ![origin, "https://chatgpt.com"].includes(from))
-    return new Response(null, { status: 403 });
+
   const token = /^Bearer (weos_[\w-]{43})$/i.exec(
     req.headers.get("authorization") || "",
   )?.[1];
   if (!token) return unauthorized();
   const digest = hash(token);
   const { data: grant } = await grants()
-    .select("user_id")
+    .select("user_id,redirect_uri,client_id")
     .eq("token_hash", digest)
     .gt("expires_at", new Date().toISOString())
     .maybeSingle();
@@ -58,6 +46,16 @@ async function rpc(req: Request) {
     (await storedWeosRole({ id: grant.user_id, role: "" })) !== "beacon"
   )
     return unauthorized();
+  if (
+    from &&
+    from !== origin &&
+    from !== new URL(grant.redirect_uri).origin &&
+    !(
+      grant.client_id.startsWith("https://") &&
+      new URL(grant.client_id).origin === from
+    )
+  )
+    return new Response(null, { status: 403 });
   if (req.method !== "POST")
     return new Response(null, { status: 405, headers: { Allow: "POST" } });
   const body = await req.json().catch(() => null);
@@ -141,10 +139,9 @@ async function authorize(req: Request, secret: string) {
     (q.get("scope") || scope) !== scope
   )
     return bad();
-  if (id.startsWith("https://chatgpt.com/")) {
-    const doc = await resolveDocument(id);
-    if (!doc || !callbackMatches(doc.redirect_uris, uri)) return bad();
-  } else if (!clientName(secret, id, uri)) return bad();
+  const name = await resolveClient(secret, id, uri);
+  if (!name) return bad();
+  const destination = new URL(uri).origin;
   const user = await ensureUserRow();
   if (!user) {
     const login = new URL("/sign-in", origin);
@@ -158,12 +155,12 @@ async function authorize(req: Request, secret: string) {
     return json({ error: "access_denied" }, 403);
   const sign = (expiry: string) =>
     createHmac("sha256", secret)
-      .update(JSON.stringify([user.id, url.search, expiry]))
+      .update(JSON.stringify([user.id, url.search, name, expiry]))
       .digest("base64url");
   if (req.method === "GET") {
     const expiry = String(Date.now() + 600000);
     return new Response(
-      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect weOS</title><main style="font:16px/1.6 system-ui;max-width:26rem;margin:12vh auto;padding:24px"><b>weOS</b><h1>Connect ChatGPT?</h1><p>${escapeHtml(user.email)}</p><p>For 30 days, ChatGPT can read Baobeis, linked HQH and HHH notes, events, products, culture and learning resources available to this account. It cannot edit records or access Admin or chat history.</p><p>Disconnect anytime in Profile.</p><form method="post"><input type="hidden" name="expiry" value="${expiry}"><input type="hidden" name="proof" value="${sign(expiry)}"><button name="decision" value="yes" style="border:0;border-radius:18px;background:#ffdf20;padding:16px;font:inherit">Allow read access</button> <button name="decision" value="no" style="padding:16px;border:0;border-radius:18px;font:inherit">Cancel</button></form></main>`,
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect weOS</title><main style="font:16px/1.6 system-ui;max-width:26rem;margin:12vh auto;padding:24px"><b>weOS</b><h1>Connect to weOS?</h1><p>Client name: <bdi>${escapeHtml(name)}</bdi><br>Return address: <strong style="overflow-wrap:anywhere">${escapeHtml(destination)}</strong></p><p>Client names can be self-reported. Only approve a connection you started and a return address you recognize.</p><p>${escapeHtml(user.email)}</p><p>For 30 days, this client can read Baobeis, linked HQH and HHH notes, events, products, culture and learning resources available to this account. It cannot edit records or access Admin or chat history.</p><p>Disconnect anytime in Profile.</p><form method="post"><input type="hidden" name="expiry" value="${expiry}"><input type="hidden" name="proof" value="${sign(expiry)}"><button name="decision" value="yes" style="border:0;border-radius:18px;background:#ffdf20;padding:16px;font:inherit">Allow read access</button> <button name="decision" value="no" style="padding:16px;border:0;border-radius:18px;font:inherit">Cancel</button></form></main>`,
       {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
@@ -231,7 +228,7 @@ async function exchange(req: Request) {
   });
 }
 
-async function handle(
+async function dispatch(
   req: Request,
   context: { params: Promise<{ operation: string }> },
 ) {
@@ -271,7 +268,9 @@ async function handle(
     .digest("hex");
   if (operation === "authorize") return authorize(req, secret);
   if (operation === "register" && req.method === "POST") {
-    const uris = (await req.json().catch(() => null))?.redirect_uris;
+    const registration = await req.json().catch(() => null);
+    const uris = registration?.redirect_uris;
+    const name = label(registration?.client_name);
     if (
       !Array.isArray(uris) ||
       !uris.length ||
@@ -281,8 +280,9 @@ async function handle(
       return bad();
     return json(
       {
-        client_id: registerClient(secret, "ChatGPT", uris),
-        client_name: "ChatGPT",
+        client_id: registerClient(secret, name, uris),
+        client_name: name,
+        client_id_issued_at: Math.floor(Date.now() / 1000),
         redirect_uris: uris,
         token_endpoint_auth_method: "none",
         grant_types: ["authorization_code"],
@@ -293,4 +293,26 @@ async function handle(
   }
   return bad();
 }
-export { handle as GET, handle as POST };
+// Public discovery and bearer transport support browser-based clients.
+// Consent remains same-origin and never accepts cross-origin credentials.
+async function handle(
+  req: Request,
+  context: { params: Promise<{ operation: string }> },
+) {
+  const { operation } = await context.params;
+  if (operation === "authorize")
+    return req.method === "OPTIONS" ? bad() : dispatch(req, context);
+  const response =
+    req.method === "OPTIONS"
+      ? new Response(null, { status: 204 })
+      : await dispatch(req, context);
+  response.headers.set("Access-Control-Allow-Origin", "*");
+  response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  response.headers.set(
+    "Access-Control-Allow-Headers",
+    "Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID",
+  );
+  response.headers.set("Access-Control-Expose-Headers", "WWW-Authenticate");
+  return response;
+}
+export { handle as GET, handle as POST, handle as OPTIONS };

@@ -10,14 +10,6 @@ export const sources = [
   "culture",
   "learning",
 ] as const;
-export function callback(uri: unknown): uri is string {
-  return (
-    typeof uri === "string" &&
-    /^https:\/\/chatgpt\.com\/(?:connector_platform_oauth_redirect|connector\/oauth\/[a-zA-Z0-9_-]+)$/.test(
-      uri,
-    )
-  );
-}
 export function operation(path: string) {
   if (path === "/mcp") return "rpc";
   if (/^\/\.well-known\/oauth-protected-resource(?:\/mcp)?$/.test(path))
