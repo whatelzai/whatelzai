@@ -3,7 +3,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabase-server";
-import { leadOwner } from "@/lib/leads/server";
+import { leadOwner, leadAccess } from "@/lib/leads/server";
 import { shareRecipients } from "@/lib/fcos/sharing";
 import { prepareLeadPhoto } from "@/lib/leads/photo";
 import type { ActionResult } from "@/lib/leads/model";
@@ -53,7 +53,6 @@ export async function saveLeadPhoto(
   _: ActionResult,
   form: FormData,
 ): Promise<ActionResult> {
-  const owner = await leadOwner();
   const p = photoSchema.safeParse({
     id: form.get("id"),
     revision: form.get("revision"),
@@ -61,6 +60,10 @@ export async function saveLeadPhoto(
   });
   if (!p.success) return { error: "Reload this profile and try again." };
   const { id, revision, remove } = p.data;
+  const access = await leadAccess(id);
+  if (!access?.canEdit)
+    return { error: "This profile is unavailable for editing." };
+  const owner = access.owner_id;
   const existing = await supabaseAdmin
     .from("member_leads")
     .select("photo_path")

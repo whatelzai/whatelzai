@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import * as model from "../lib/leads/model";
 const req = createRequire(import.meta.url);
 function load<T>(file: string, mocks: Record<string, unknown>) {
+  mocks["./partner"] ??= { partnerCanEdit: async () => false };
   const code = ts.transpileModule(
     fs.readFileSync(new URL("../" + file, import.meta.url), "utf8"),
     {
@@ -399,3 +400,39 @@ test(
       );
   },
 );
+
+test("partner editing requires reciprocal seats and current visibility in both directions", async () => {
+  const links = ["a", "b"].map((user_id) => ({
+    user_id,
+    person_id: user_id,
+    team_id: "team",
+  }));
+  const seats = links.map(({ person_id }) => ({
+    person_id,
+    metadata: { network_edit_partner: person_id === "a" ? "b" : "a" },
+  }));
+  let visible = true;
+  const api = load<typeof import("../lib/leads/partner")>(
+    "lib/leads/partner.ts",
+    {
+      "@/lib/supabase-server": {
+        supabaseAdmin: {
+          from: (table: string) =>
+            chain(table === "business_team_accounts" ? links : seats, []),
+          rpc: async () => ({ data: visible }),
+        },
+      },
+    },
+  );
+  for (const kind of ["lead", "briefing"] as const) {
+    visible = true;
+    assert.equal(await api.partnerCanEdit("a", "b", "record", kind), true);
+    assert.equal(await api.partnerCanEdit("b", "a", "record", kind), true);
+    visible = false;
+    assert.equal(await api.partnerCanEdit("a", "b", "record", kind), false);
+    visible = true;
+    seats[0].metadata.network_edit_partner = "other";
+    assert.equal(await api.partnerCanEdit("a", "b", "record", kind), false);
+    seats[0].metadata.network_edit_partner = "b";
+  }
+});
