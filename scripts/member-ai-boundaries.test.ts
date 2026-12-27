@@ -246,57 +246,25 @@ test("vault reads reject shared wrappers, traversal and sibling collections", as
   assert.equal(calls, 0);
 });
 
-test("Chat eligibility follows tree activation, not owner identity, and enrollment failures deny access", async () => {
-  for (const [user, assigned, failure, allowed] of [
-    [null, true, false, false],
-    [{ id: "member", role: "unauthorized" }, true, false, true],
-    [{ id: "owner", role: "admin" }, false, false, false],
-    [{ id: "member", role: "unauthorized" }, true, true, false],
-  ] as const) {
-    let enrollments = 0;
-    const server = load<{
-      memberActor: () => Promise<{ user: { id: string } }>;
-    }>("lib/member-ai/server.ts", {
-      "@/lib/supabase/auth-server": {},
-      "@/lib/weos-role-server": {
-        weosAccess: async () => ({
-          actual: "ember",
-          role: "ember",
-          preview: false,
-        }),
-      },
-      "@/lib/team-assignment": { hasTeamAssignment: async () => assigned },
-      "@/lib/users": { ensureUserRow: async () => user },
-      "@/lib/admin-policy": { isOwnerUser: () => false },
+test("retired Chat stops before identity, enrollment or provider access", async () => {
+  const unexpected = () => assert.fail("retired Chat reached a dependency");
+  const server = load<typeof import("../lib/member-ai/server")>(
+    "lib/member-ai/server.ts",
+    {
+      "@/lib/supabase/auth-server": { createAuthClient: unexpected },
+      "@/lib/weos-role-server": { weosAccess: unexpected },
+      "@/lib/team-assignment": { hasTeamAssignment: unexpected },
+      "@/lib/users": { ensureUserRow: unexpected },
+      "@/lib/admin-policy": { isOwnerUser: unexpected },
       "./model": model,
-      "@/lib/daily/connections": {
-        openaiConnection: () => {
-          throw Error("No provider key in eligibility");
-        },
-      },
+      "@/lib/daily/connections": { openaiConnection: unexpected },
       "@/lib/supabase-server": {
-        supabaseAdmin: {
-          rpc: async (name: string, args: { p_user: string }) => {
-            enrollments++;
-            assert.equal(name, "ensure_activated_member_ai");
-            assert.equal(args.p_user, user?.id);
-            return {
-              data: {
-                active: true,
-                model: "gpt-6-luna",
-                allowance_micro: 5000000,
-                current_cycle_id: null,
-              },
-              error: failure ? { message: "unavailable" } : null,
-            };
-          },
-        },
+        supabaseAdmin: { rpc: unexpected, from: unexpected },
       },
-    });
-    if (allowed) assert.equal((await server.memberActor()).user.id, user!.id);
-    else await assert.rejects(server.memberActor());
-    assert.equal(enrollments, user && assigned ? 1 : 0);
-  }
+    },
+  );
+  assert.equal(server.memberApiEnabled(), false);
+  await assert.rejects(server.memberActor(), /In-app assistant retired/);
 });
 
 test("attention loader verifies identity, scopes private sources and preserves source failures", async () => {
@@ -566,72 +534,68 @@ test("note grants use the verified owner and selected team label; revocation is 
   }
 });
 
-test("blank Chat skips transcript reads while latest Chat loads only its owner's messages", async () => {
-  for (const blank of [true, false]) {
-    const calls: { table: string; filters: unknown[][] }[] = [];
-    const db = {
-      from: (table: string) => {
-        const call = { table, filters: [] as unknown[][] };
-        calls.push(call);
-        return {
-          select() {
-            return this;
-          },
-          eq(...args: unknown[]) {
-            call.filters.push(args);
-            return this;
-          },
-          is(...args: unknown[]) {
-            call.filters.push(args);
-            return this;
-          },
-          in() {
-            return this;
-          },
-          not() {
-            return this;
-          },
-          order() {
-            return this;
-          },
-          limit: async () => ({
-            error: null,
-            data:
-              table === "member_ai_conversations"
-                ? [{ id: "latest" }]
-                : table === "member_ai_messages"
-                  ? [
-                      {
-                        id: "message",
-                        role: "assistant",
-                        body: "Example",
-                        proposals: [],
-                      },
-                    ]
-                  : [],
-          }),
-          maybeSingle: async () => ({
-            error: null,
-            data:
-              table === "member_ai_access"
-                ? {
-                    active: true,
-                    model: "gpt-6-luna",
-                    current_cycle_id: null,
-                  }
-                : table === "member_ai_conversations"
-                  ? { id: "latest" }
-                  : null,
-          }),
-        };
-      },
-    };
-    const server = load<{
-      memberWorkspace: (
-        id?: string,
-        blank?: boolean,
-      ) => Promise<{ selected: string | null; messages: unknown[] }>;
-    }>("lib/member-ai/server.ts", {
+test("retired workspaces skip reads and the transcript helper scopes messages to their owner", async () => {
+  const calls: { table: string; filters: unknown[][] }[] = [];
+  const db = {
+    from: (table: string) => {
+      const call = { table, filters: [] as unknown[][] };
+      calls.push(call);
+      return {
+        select() {
+          return this;
+        },
+        eq(...args: unknown[]) {
+          call.filters.push(args);
+          return this;
+        },
+        is(...args: unknown[]) {
+          call.filters.push(args);
+          return this;
+        },
+        in() {
+          return this;
+        },
+        not() {
+          return this;
+        },
+        order() {
+          return this;
+        },
+        limit: async () => ({
+          error: null,
+          data:
+            table === "member_ai_conversations"
+              ? [{ id: "latest" }]
+              : table === "member_ai_messages"
+                ? [
+                    {
+                      id: "message",
+                      role: "assistant",
+                      body: "Example",
+                      proposals: [],
+                    },
+                  ]
+                : [],
+        }),
+        maybeSingle: async () => ({
+          error: null,
+          data:
+            table === "member_ai_access"
+              ? {
+                  active: true,
+                  model: "gpt-6-luna",
+                  current_cycle_id: null,
+                }
+              : table === "member_ai_conversations"
+                ? { id: "latest" }
+                : null,
+        }),
+      };
+    },
+  };
+  const server = load<typeof import("../lib/member-ai/server")>(
+    "lib/member-ai/server.ts",
+    {
       "@/lib/supabase/auth-server": {
         createAuthClient: async () => ({
           from(table: string) {
@@ -681,21 +645,32 @@ test("blank Chat skips transcript reads while latest Chat loads only its owner's
           },
         },
       },
-    });
-    const workspace = await server.memberWorkspace(undefined, blank);
-    assert.equal(workspace.selected, blank ? null : "latest");
-    assert.equal(workspace.messages.length, blank ? 0 : 1);
-    const transcriptCalls = calls.filter(
-      (call) => call.table === "member_ai_messages",
+    },
+  );
+  for (const blank of [true, false]) {
+    await assert.rejects(
+      server.memberWorkspace(undefined, blank),
+      /In-app assistant retired/,
     );
-    assert.equal(transcriptCalls.length, blank ? 0 : 1);
-    for (const call of transcriptCalls)
-      assert.ok(
-        call.filters.some(
-          (filter) => filter[0] === "user_id" && filter[1] === "owner",
-        ),
-      );
+    assert.equal(calls.length, 0);
   }
+  const messages = await server.conversationMessages("owner", "latest");
+  assert.equal(messages.length, 1);
+  const transcriptCalls = calls.filter(
+    (call) => call.table === "member_ai_messages",
+  );
+  assert.equal(transcriptCalls.length, 1);
+  assert.ok(
+    transcriptCalls[0].filters.some(
+      ([key, value]) => key === "conversation_id" && value === "latest",
+    ),
+  );
+  for (const call of transcriptCalls)
+    assert.ok(
+      call.filters.some(
+        (filter) => filter[0] === "user_id" && filter[1] === "owner",
+      ),
+    );
 });
 test("first-send conversation creation verifies the owner and never accepts a caller-supplied identity", async () => {
   for (const allowed of [false, true]) {
