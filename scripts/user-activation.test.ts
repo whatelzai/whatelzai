@@ -237,7 +237,7 @@ test("unassigned owner cannot reach Chat allowance or provider access", async ()
       "./model": {},
     },
   );
-  await assert.rejects(api.memberActor(), /assignment/);
+  await assert.rejects(api.memberActor(), /In-app assistant retired/);
   assert.equal(reads, 0);
 });
 
