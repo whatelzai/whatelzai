@@ -330,3 +330,12 @@ test("cron dispatch requires a bearer and production GET, and defaults to disabl
   env.REEL_PUBLISH_ENABLED = "false";
   assert.deepEqual(await (await get()).json(), { enabled: false });
 });
+
+test("Studio renders preserve original audio and need no music lookup", async () => {
+  const { row, client, tick, calls } = fixture();
+  row.original_audio = true;
+  client.trending = fail;
+  assert.equal(await tick(), "processing");
+  assert.equal(calls.created[0].audioId, "original");
+  assert.equal(await tick(), "published");
+});

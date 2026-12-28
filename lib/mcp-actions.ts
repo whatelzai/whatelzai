@@ -3,6 +3,8 @@ export const TOOL_SCOPES: Record<string, string> = {
   "community.overview": "events:read",
   "reports.list": "reports:read",
   "reports.create": "reports:write",
+  "studio.list_briefs": "dashboard:read",
+  "studio.write_copy": "dashboard:write",
   "reels.list_clips": "reels:read",
   social_prepare_post: "social:prepare",
   social_publish_post: "social:publish",

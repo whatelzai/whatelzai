@@ -99,7 +99,7 @@ export default function NetworkMarketingPage() {
         {
           href: "/admin/marketing",
           label: "Marketing",
-          description: "Threads and Instagram · three accounts.",
+          description: "Content Studio · Instagram and Threads.",
         },
         ...links.filter((link) => link.label === "Leads"),
       ]}

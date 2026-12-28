@@ -347,3 +347,17 @@ test("a refused trial never retries as a regular Reel", async () => {
   assert.equal(calls.length, 2);
   assert.ok((calls[1].init.body as URLSearchParams).has("trial_params"));
 });
+
+test("Studio original audio requests never add an Instagram track", async () => {
+  const { metaClient, calls, replies } = fixture();
+  const client = metaClient("elz.ming");
+  replies.push(
+    { id: "99", username: "elz.ming", followers_count: 200 },
+    { id: "302" },
+  );
+  await client.verify();
+  await client.create({ ...params, audioId: "original" });
+  const fields = calls[1].init.body as URLSearchParams;
+  assert.equal(fields.has("audio_configuration"), false);
+  assert.equal(fields.has("trial_params"), true);
+});
