@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseQuizAnswers } from "../lib/quizzes";
+import { parseQuizAnswers, scoreAttempt } from "../lib/quizzes";
 
 const questions = [
   { id: "first", choices: [{ id: "a" }, { id: "b" }] },
@@ -30,4 +30,50 @@ test("invalid, mismatched and duplicate choices cannot influence scores", () => 
   ]) {
     assert.equal(parseQuizAnswers(input, questions), null);
   }
+});
+
+test("quiz scores accumulate only selected weights and break ties by sort order", () => {
+  const archetype = (key: string, sort_order: number) => ({
+    id: key,
+    quiz_id: "quiz",
+    key,
+    name: key,
+    sort_order,
+    one_line: "",
+    full_report_md: null,
+    ebook_url: null,
+    ebook_label: "",
+  });
+  const choices = [
+    {
+      id: "a",
+      question_id: "first",
+      sort_order: 1,
+      label: "A",
+      archetype_weights: { red: 2, blue: 1 },
+    },
+    {
+      id: "b",
+      question_id: "first",
+      sort_order: 2,
+      label: "B",
+      archetype_weights: { red: 10, blue: 0 },
+    },
+    {
+      id: "c",
+      question_id: "second",
+      sort_order: 1,
+      label: "C",
+      archetype_weights: { red: 1, blue: 2 },
+    },
+  ];
+  const types = [archetype("red", 2), archetype("blue", 1)];
+  assert.deepEqual(scoreAttempt([first], choices, types), {
+    scores: { red: 2, blue: 1 },
+    winner: "red",
+  });
+  assert.deepEqual(scoreAttempt([first, second], choices, types), {
+    scores: { red: 3, blue: 3 },
+    winner: "blue",
+  });
 });
