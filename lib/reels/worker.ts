@@ -16,6 +16,7 @@ type Work = Pick<
   updated_at: string;
   container_id: string | null;
   path: string;
+  original_audio?: boolean;
 };
 type Change = {
   state: Job["state"];
@@ -48,7 +49,7 @@ function store(owner: string, account: ReelAccount) {
       const { data, error } = await db
         .from("reel_jobs")
         .select(
-          "id,account,state,volume,caption,followers,scheduled_at,updated_at,container_id,path",
+          "id,account,state,volume,caption,followers,scheduled_at,updated_at,container_id,path,original_audio",
         )
         .eq("owner_id", owner)
         .eq("account", account)
@@ -102,7 +103,7 @@ const uncertain =
   "Check Instagram before taking any action. Publication could not be confirmed.";
 export async function advance(
   queue: ReturnType<typeof store>,
-  client: ReturnType<typeof metaClient>,
+  client: Omit<ReturnType<typeof metaClient>, "createPost">,
   now: number,
 ) {
   const row = await queue.next(now);
@@ -127,7 +128,9 @@ export async function advance(
     try {
       const followers = await client.verify();
       await client.checkQuota();
-      const track = chooseTrack(await client.trending(), await queue.recent());
+      const track = row.original_audio
+        ? { id: "original", title: null, artist: null }
+        : chooseTrack(await client.trending(), await queue.recent());
       const videoUrl = await queue.url(row.path);
       const containerId = await client.create({
         videoUrl,

@@ -13,14 +13,14 @@ const actions: Record<string, Record<string, string>> = {
     "reports:read": "NM Business reports",
     "reels:read": "private Reel source videos and download links",
     "docs:read": "documents",
-    "dashboard:read": "dashboard cards",
+    "dashboard:read": "dashboard cards and explicitly shared Studio briefs",
     "testimonials:read": "testimonials",
     "events:read": "events",
     "system:read": "system metrics",
   },
   Edit: {
     "docs:write": "documents",
-    "dashboard:write": "dashboard cards",
+    "dashboard:write": "dashboard cards and explicitly shared draft captions",
     "testimonials:write": "testimonials",
   },
   Delete: {

@@ -1,5 +1,6 @@
 import { validPushCronBearer } from "@/lib/admin-push/cron-auth";
 import { runSchedule } from "@/lib/reels/worker";
+import { runStudioSchedule } from "@/lib/studio/worker";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -18,7 +19,16 @@ export async function GET(request: Request) {
       { status: 503, headers },
     );
   try {
-    const summary = await runSchedule();
+    // Let each queue finish even when the other is temporarily unavailable.
+    const [reels, studio] = await Promise.allSettled([
+      runSchedule(),
+      process.env.REEL_PUBLISH_ENABLED === "true" ? runStudioSchedule() : [],
+    ]);
+    if (reels.status === "rejected" || studio.status === "rejected")
+      throw Error("Schedule unavailable");
+    const summary = Array.isArray(reels.value)
+      ? [...reels.value, ...studio.value]
+      : reels.value;
     const failed =
       Array.isArray(summary) && summary.some((r) => r.result === "unavailable");
     return Response.json(summary, { status: failed ? 503 : 200, headers });

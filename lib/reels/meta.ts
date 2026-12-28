@@ -179,6 +179,48 @@ export function metaClient(
         ];
       });
     },
+    async createPost(
+      format: "photo" | "carousel" | "story",
+      caption: string,
+      media: { url: string; mime: string }[],
+    ) {
+      if (
+        Array.from(caption).length > 2200 ||
+        (format === "carousel"
+          ? media.length < 2 || media.length > 10
+          : media.length !== 1) ||
+        media.some(
+          ({ url, mime }) =>
+            !URL.canParse(url) ||
+            new URL(url).protocol !== "https:" ||
+            (mime !== "image/jpeg" &&
+              !(format === "story" && mime === "video/mp4")),
+        )
+      )
+        throw new MetaError("Invalid Instagram caption or media.");
+      const create = async (fields: Record<string, string>) =>
+        (await graph(user + "/media", result, fields)).id;
+      const first = media[0];
+      if (format === "story") {
+        if (caption) throw new MetaError("Stories have no caption field.");
+        return create({
+          media_type: "STORIES",
+          [first.mime === "video/mp4" ? "video_url" : "image_url"]: first.url,
+        });
+      }
+      if (format === "photo") return create({ image_url: first.url, caption });
+      // Promise.all preserves the approved slide order even if uploads finish out of order.
+      const children = await Promise.all(
+        media.map(({ url }) =>
+          create({ image_url: url, is_carousel_item: "true" }),
+        ),
+      );
+      return create({
+        media_type: "CAROUSEL",
+        children: JSON.stringify(children),
+        caption,
+      });
+    },
     async create({
       videoUrl,
       caption,
@@ -193,7 +235,7 @@ export function metaClient(
       if (
         !URL.canParse(videoUrl) ||
         new URL(videoUrl).protocol !== "https:" ||
-        !id.safeParse(audioId).success ||
+        (audioId !== "original" && !id.safeParse(audioId).success) ||
         !Number.isInteger(volume) ||
         volume < 1 ||
         volume > 100 ||
@@ -204,10 +246,14 @@ export function metaClient(
         media_type: "REELS",
         video_url: videoUrl,
         caption,
-        audio_configuration: JSON.stringify({
-          audio_id: audioId,
-          audio_volume: volume,
-        }),
+        ...(audioId === "original"
+          ? {}
+          : {
+              audio_configuration: JSON.stringify({
+                audio_id: audioId,
+                audio_volume: volume,
+              }),
+            }),
         ...(followers !== undefined && reelMode(followers) === "trial"
           ? { trial_params: JSON.stringify({ graduation_strategy: "MANUAL" }) }
           : { share_to_feed: "true" }),
