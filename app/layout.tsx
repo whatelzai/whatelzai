@@ -11,6 +11,7 @@ import "./editorial.css";
 import "./themes.css";
 import "./offers.css";
 import { ShellProvider } from "@/components/shell/ShellProvider";
+import { communityCard, shareMetadata } from "@/lib/public-events/share";
 import { getSiteIdentity } from "@/lib/site-identity";
 import { ensureUserRow } from "@/lib/users";
 import { isOwnerUser } from "@/lib/admin-policy";
@@ -96,11 +97,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = `${SITE_NAME} — Community events in Singapore`;
   const description =
     "Join a Tuesday night run, Thursday AI session or Saturday reading picnic in Singapore.";
-  const ogSubtitle = `Singapore community events with ${s.owner_name}`;
-  const ogImage = `${SITE_URL}/api/og?title=${encodeURIComponent(SITE_NAME)}&subtitle=${encodeURIComponent(ogSubtitle)}`;
-  const [firstName, ...rest] = s.owner_name.split(" ");
-  const lastName = rest.join(" ");
-
   return {
     metadataBase: new URL(SITE_URL),
     title: {
@@ -113,7 +109,7 @@ export async function generateMetadata(): Promise<Metadata> {
       "Bishan running group",
       "AI training",
       "Picnic reading",
-      s.owner_name,
+      s.owner_first_name,
       "WhatELZ",
     ],
     applicationName: SITE_NAME,
@@ -124,33 +120,9 @@ export async function generateMetadata(): Promise<Metadata> {
       ],
       apple: "/brand/icon-180.png",
     },
-    authors: [{ name: s.owner_name, url: SITE_URL }],
-    creator: s.owner_name,
-    openGraph: {
-      type: "profile",
-      url: SITE_URL,
-      title,
-      description,
-      siteName: SITE_NAME,
-      firstName,
-      lastName,
-      username: "whatelzai",
-      images: [
-        {
-          url: ogImage,
-          width: 1200,
-          height: 630,
-          alt: `${SITE_NAME} — ${s.owner_name}`,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      creator: "@whatelzai",
-      images: [ogImage],
-    },
+    authors: [{ name: s.owner_first_name, url: SITE_URL }],
+    creator: s.owner_first_name,
+    ...shareMetadata(communityCard, "/"),
     robots: {
       index: true,
       follow: true,
@@ -196,12 +168,11 @@ export default async function RootLayout({
           {
             "@type": "Person",
             "@id": `${SITE_URL}/#person`,
-            name: s.owner_name,
+            name: s.owner_first_name,
             url: SITE_URL,
             jobTitle: "AI Solopreneur & Builder",
             description:
-              s.meta_description ??
-              "AI engineer and founder building AI systems.",
+              "I host community runs, AI sessions and reading picnics in Singapore.",
             sameAs: [
               "https://www.instagram.com/whatelz.ai/",
               s.linkedin_url,
@@ -249,7 +220,11 @@ export default async function RootLayout({
       <body className="min-h-full bg-[var(--background)] text-[var(--foreground)]">
         <ShellProvider
           isAdmin={isAdmin}
-          ownerName={s?.owner_name ?? "weOS"}
+          ownerName={
+            surface === "public"
+              ? (s?.owner_first_name ?? "Edmund")
+              : (s?.owner_name ?? "weOS")
+          }
           surface={surface}
         >
           {surface === "app" ? (

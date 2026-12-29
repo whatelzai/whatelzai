@@ -38,6 +38,10 @@ export const gatherings = {
 } as const;
 export type Activity = keyof typeof gatherings;
 export type Kind = Activity | "sharing";
+export const activities = Object.keys(gatherings) as Activity[];
+export function seriesKey(slug: string) {
+  return activities.find((key) => gatherings[key].slug === slug);
+}
 // Key by session so that confirming one date never changes another.
 const meetingPoints: Readonly<Partial<Record<string, string>>> = {};
 

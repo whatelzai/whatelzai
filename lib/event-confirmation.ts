@@ -40,6 +40,6 @@ export function eventConfirmationMessage(
   return {
     to: email,
     subject: `You’re confirmed — ${event.title}`,
-    text: `Hi ${name},\n\nYour place at ${event.title} is confirmed!\n\nEvent ID: ${event.id}\n${event.dateLabel}\n${event.timeLabel?.replace("UTC+8", "Singapore time") || "See the event page for timing"}\n${event.venue || "Venue details on the event page"}\n${event.address || ""}\n\nWe’re looking forward to sharing practical ideas and conversation.\n\nLooking forward to meeting you!\n\nEdmund Lin Zhenming\nhttps://whatelz.ai${event.path}`,
+    text: `Hi ${name},\n\nYour place at ${event.title} is confirmed!\n\nEvent ID: ${event.id}\n${event.dateLabel}\n${event.timeLabel?.replace("UTC+8", "Singapore time") || "See the event page for timing"}\n${event.venue || "Venue details on the event page"}\n${event.address || ""}\n\nWe’re looking forward to sharing practical ideas and conversation.\n\nLooking forward to meeting you!\n\nEdmund\nhttps://whatelz.ai${event.path}`,
   };
 }

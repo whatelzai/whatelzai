@@ -6,11 +6,20 @@ export const runtime = "nodejs";
 export async function GET(req: Request) {
   const site = await getSiteIdentity();
   const { searchParams } = new URL(req.url);
-  const title = (searchParams.get("title") ?? "whatelz.ai").slice(0, 120);
-  const subtitle = (
-    searchParams.get("subtitle") ?? `${site.tagline ?? ""} — ${site.owner_name}`
+  // Older shared URLs also embedded the owner’s full name in the subtitle.
+  const display = (text: string) =>
+    text.replaceAll(site.owner_name, site.owner_first_name);
+  const title = display(searchParams.get("title") ?? "whatelz.ai").slice(
+    0,
+    120,
+  );
+  const subtitle = display(
+    searchParams.get("subtitle") ?? site.tagline ?? "",
   ).slice(0, 200);
-  const eyebrow = (searchParams.get("eyebrow") ?? "whatelz.ai").slice(0, 40);
+  const eyebrow = display(searchParams.get("eyebrow") ?? "whatelz.ai").slice(
+    0,
+    40,
+  );
 
   return new ImageResponse(
     <div
@@ -84,7 +93,7 @@ export async function GET(req: Request) {
         }}
       >
         <div>whatelz.ai</div>
-        <div>{site.owner_name}</div>
+        <div>{site.owner_first_name}</div>
       </div>
     </div>,
     { width: 1200, height: 630 },
