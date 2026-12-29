@@ -76,3 +76,20 @@ test("community calendar belongs to the protected member surface", () => {
   assert.equal(domainRoute("app.whatelz.ai", "/calendar").protect, true);
   assert.equal(domainRoute("app.whatelz.ai", "/calendar").rewrite, undefined);
 });
+test("the session guide stays on the protected weOS surface", () => {
+  const path = "/resources/session";
+  assert.equal(
+    domainRoute("whatelz.ai", path).redirect,
+    "https://app.whatelz.ai/resources/session",
+  );
+  for (const host of ["app.whatelz.ai", "app.localhost:3100"]) {
+    assert.deepEqual(domainRoute(host, path), {
+      surface: "app",
+      protect: true,
+    });
+  }
+  assert.equal(
+    domainRoute("admin.whatelz.ai", path).rewrite,
+    "/admin/resources/session",
+  );
+});

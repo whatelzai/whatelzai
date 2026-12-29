@@ -45,6 +45,7 @@ export function domainRoute(hostname: string, pathname: string) {
       pathname === "/profile" ||
       pathname === "/culture" ||
       pathname === "/resources" ||
+      pathname.startsWith("/resources/") ||
       pathname === "/communities" ||
       pathname === "/briefings" ||
       pathname.startsWith("/briefings/") ||

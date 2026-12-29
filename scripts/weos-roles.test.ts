@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  businessPath,
   canUseBusinessTools,
   effectiveRole,
   memberDestinationAllowed,
@@ -53,6 +54,15 @@ test("Guest never gains app access; Ember has learning and events but no busines
     ["Events", "Home", "Resources", "Profile"],
   );
   assert.equal(roleTabs("torch")[0].label, "Baobeis");
+});
+test("the session guide is a Beacon-only business tool within Resources", () => {
+  assert.equal(businessPath("/resources"), false);
+  for (const path of ["/resources/session", "/resources/session/plan"]) {
+    assert.equal(businessPath(path), true);
+    assert.equal(memberDestinationAllowed("beacon", path), true);
+    for (const role of ["blaze", "torch", "ember", "guest"] as const)
+      assert.equal(memberDestinationAllowed(role, path), false);
+  }
 });
 test("context and tool rights are independent from client text or FC membership names", () => {
   for (const source of [

@@ -27,7 +27,11 @@ export function effectiveRole(actual: WeosRole, requested: unknown): WeosRole {
     ? (requested as WeosRole)
     : actual;
 }
+const isSessionGuide = (path: string) =>
+  path === "/resources/session" || path.startsWith("/resources/session/");
+
 export function businessPath(path: string) {
+  if (isSessionGuide(path)) return true;
   return [
     "/leads",
     "/briefings",
@@ -43,6 +47,7 @@ export function businessPath(path: string) {
   ].some((p) => path === p || path.startsWith(p + "/"));
 }
 export function memberDestinationAllowed(role: WeosRole, path: string) {
+  if (isSessionGuide(path)) return role === "beacon";
   return role !== "guest" && (!businessPath(path) || canUseBusinessTools(role));
 }
 export function roleTabs(role: WeosRole) {

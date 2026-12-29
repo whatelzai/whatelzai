@@ -1,3 +1,6 @@
+import { headers } from "next/headers";
+import { siteSurface } from "@/lib/domain-routing";
+import { getMemberLanguage } from "@/lib/fcos/language-server";
 import { weosAccess } from "@/lib/weos-role-server";
 import { EmberResources } from "@/components/fcos/EmberResources";
 import Link from "@/components/fcos/MemberLink";
@@ -11,6 +14,7 @@ import {
   Library,
   NotebookPen,
   Package,
+  Presentation,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -64,7 +68,12 @@ function ResourceRow({
 export default async function Resources() {
   const user = await ensureUserRow();
   if (!user) redirect("/sign-in");
-  if ((await weosAccess()).role === "ember") return <EmberResources />;
+  const { role } = await weosAccess();
+  if (role === "ember") return <EmberResources />;
+  const showGuide =
+    role === "beacon" &&
+    siteSurface((await headers()).get("host") ?? "") === "app";
+  const chinese = showGuide && (await getMemberLanguage()) === "zh";
   return (
     <main className="fcos-tab-page mx-auto max-w-5xl space-y-8 px-5 py-8">
       <AppHeader title="Resources" />
@@ -114,6 +123,31 @@ export default async function Resources() {
           ))}
         </div>
       </section>
+      {showGuide && (
+        <Link
+          href="/resources/session"
+          className="flex items-center gap-3 rounded-3xl border border-zinc-200 bg-white p-4 transition-colors hover:border-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-weos-ink active:bg-zinc-50 sm:p-5"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-weos-ink text-weos-yellow">
+            <Presentation aria-hidden="true" size={22} strokeWidth={1.7} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold text-weos-ink">
+              {chinese ? "会面指南" : "Session guide"}
+            </span>
+            <span className="mt-0.5 block text-sm leading-5 text-zinc-600">
+              {chinese
+                ? "安利制度、PV/BV 计算器与产品介绍"
+                : "Amway plan, PV/BV calculator & products"}
+            </span>
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            size={18}
+            className="shrink-0 text-zinc-500"
+          />
+        </Link>
+      )}
       <div className="grid gap-7 md:grid-cols-2 md:gap-x-10">
         <section aria-labelledby="meetings-heading">
           <h2
