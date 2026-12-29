@@ -32,6 +32,7 @@ test("Content Studio migrations", async (t) => {
     "20261217022032_reel_schedule",
     "20261217022620_reel_connections",
     "20261228173201_content_studio",
+    "20261229015500_studio_drive_library",
   ]) {
     await db.exec(
       readFileSync("supabase/migrations/" + migration + ".sql", "utf8"),
@@ -115,8 +116,8 @@ test("Content Studio migrations", async (t) => {
       const sha = "a".repeat(64);
       const add = (path: string) =>
         db.query(
-          `insert into studio_assets(owner_id,path,sha256,filename,mime,bytes,collection,width,height)
-      values($1,$2,$3,'source.jpg','image/jpeg',100,'Launch',1080,1350)`,
+          `insert into studio_assets(owner_id,path,sha256,filename,mime,bytes,collection,width,height,drive_file_id)
+      values($1,$2,$3,'source.jpg','image/jpeg',100,'Launch',1080,1350,'drive-123')`,
           [owner, path, sha],
         );
       const path = owner + "/" + sha + ".jpg";
@@ -130,6 +131,33 @@ test("Content Studio migrations", async (t) => {
       }
       await add(path);
       await assert.rejects(add(path), { code: "23505" });
+      const clip = (id: string | null, bytes: number) =>
+        db.query(
+          `insert into studio_assets(owner_id,path,sha256,filename,mime,bytes,collection,drive_file_id)
+        values($1,$2,$3,'clip.mp4','video/mp4',$4,'Launch',$5)`,
+          [
+            owner,
+            owner + "/" + "b".repeat(64) + ".mp4",
+            "b".repeat(64),
+            bytes,
+            id,
+          ],
+        );
+      await assert.rejects(clip(null, 100), { code: "23514" });
+      await assert.rejects(clip("https://example.org/view", 100), {
+        code: "23514",
+      });
+      await assert.rejects(clip("drive-456", 5 * 1024 ** 4 + 1), {
+        code: "23514",
+      });
+      await clip("drive-456", 8 * 1024 ** 3);
+      await db.exec(
+        "update studio_assets set width=1080,height=1920,duration=15 where drive_file_id='drive-456' and width is null",
+      );
+      await assert.rejects(
+        db.exec("update studio_assets set drive_file_id='swapped'"),
+        { code: "42501" },
+      );
     },
   );
 

@@ -29,7 +29,7 @@ const actions: Record<string, Record<string, string>> = {
     "dashboard:write": "dashboard cards",
   },
   Create: { "reports:write": "NM Business reports" },
-  Import: { "dashboard:write": "private Studio media from Drive" },
+  Index: { "dashboard:write": "private Drive file metadata in Studio" },
   Feature: { "testimonials:feature": "testimonials" },
   Prepare: { "social:prepare": "social posts" },
 };
@@ -75,7 +75,7 @@ export function summarizeGrant(grant: string[]): string[] {
     ...(canView || canEdit ? [verb + " WhatELZ content."] : []),
     ...describeActions(sensitive, "View"),
     ...describeActions(grant, "Create"),
-    ...describeActions(grant, "Import"),
+    ...describeActions(grant, "Index"),
     ...describeActions(grant, "Feature"),
     ...describeActions(grant, "Prepare"),
     ...describeActions(grant, "Delete"),

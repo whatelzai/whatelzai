@@ -5,7 +5,7 @@ export const TOOL_SCOPES: Record<string, string> = {
   "reports.create": "reports:write",
   "studio.list_briefs": "dashboard:read",
   "studio.check_incoming": "dashboard:read",
-  "studio.import_incoming": "dashboard:write",
+  "studio.index_incoming": "dashboard:write",
   "studio.write_copy": "dashboard:write",
   "reels.list_clips": "reels:read",
   social_prepare_post: "social:prepare",

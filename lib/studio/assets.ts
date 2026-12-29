@@ -1,9 +1,11 @@
 import "server-only";
 import { z } from "zod";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
+import { beginDriveUpload, finishDriveUpload, driveVideoInfo } from "./drive";
+import { studioDriveToken } from "./session";
+import { driveDeliveryUrl } from "./drive-delivery";
 import type { Asset } from "./model";
 
-const bucket = "studio-assets";
 const extensions = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -11,56 +13,60 @@ const extensions = {
   "video/mp4": "mp4",
   "video/quicktime": "mov",
 } as const;
-const maxBytes = 100 * 1024 * 1024;
 const fields =
-  "id,owner_id,path,filename,mime,bytes,collection,notes,created_at,sha256,width,height,duration";
+  "id,owner_id,path,drive_file_id,filename,mime,bytes,collection,notes,created_at,sha256,width,height,duration";
 
+export const driveId = z.string().regex(/^[a-zA-Z0-9_-]{1,256}$/);
+export const sourceFields = {
+  filename: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/^[^/\\\p{Cc}]+$/u),
+  mime: z.enum(Object.keys(extensions) as (keyof typeof extensions)[]),
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+};
 export const uploadSchema = z
   .strictObject({
+    ...sourceFields,
     action: z.enum(["start", "finish"]),
-    filename: z
-      .string()
-      .trim()
-      .min(1)
-      .max(255)
-      .regex(/^[^/\\]+$/),
-    mime: z.enum(Object.keys(extensions) as (keyof typeof extensions)[]),
-    bytes: z.int().positive().max(maxBytes),
+    file_id: driveId.optional(),
+    bytes: z
+      .int()
+      .positive()
+      .max(100 * 1024 * 1024),
     collection: z.string().trim().min(1).max(160),
     notes: z.string().trim().max(2000),
-    sha256: z.string().regex(/^[a-f0-9]{64}$/),
     width: z.int().positive().max(65535),
     height: z.int().positive().max(65535),
     duration: z.number().positive().nullable(),
   })
-  .refine((v) => v.mime.startsWith("video/") === (v.duration !== null));
+  .refine(
+    (v) =>
+      v.mime.startsWith("video/") === (v.duration !== null) &&
+      (v.action === "finish") === !!v.file_id,
+  );
 
 type Upload = z.infer<typeof uploadSchema>;
+type Reference = Omit<Upload, "action" | "file_id" | "width" | "height"> & {
+  drive_file_id: string;
+  width: number | null;
+  height: number | null;
+};
 
 function guard(owner: string) {
   if (!owner || owner !== process.env.WHATELZ_OWNER_USER_ID)
     throw Error("Owner access required.");
 }
-
-async function storage(owner: string) {
-  guard(owner);
-  const { data, error } = await db.storage.getBucket(bucket);
-  if (
-    error ||
-    data?.public !== false ||
-    !data.file_size_limit ||
-    data.file_size_limit > maxBytes ||
-    !data.allowed_mime_types?.length ||
-    data.allowed_mime_types.some((mime) => !Object.hasOwn(extensions, mime))
-  )
-    throw Error("Private storage unavailable.");
-  return db.storage.from(bucket);
+function preview(asset: Asset): Asset {
+  return {
+    ...asset,
+    url: asset.drive_file_id ? "/api/studio/media/" + asset.id : undefined,
+  };
 }
-
-async function findUpload(
-  owner: string,
-  sha256: string,
-): Promise<Asset | null> {
+async function find(owner: string, sha256: string): Promise<Asset | null> {
+  guard(owner);
   const { data, error } = await db
     .from("studio_assets")
     .select(fields)
@@ -71,53 +77,39 @@ async function findUpload(
   return data;
 }
 
-// Never accept a path, object URL or owner ID from a browser. The hash is an
-// owner-local deduplication hint, not an authorization credential.
-export async function changeUpload(owner: string, input: Upload) {
+// Only ordinary file metadata reaches Postgres. No binary storage client,
+// resumable URL, signed link, Drive token or thumbnail is used by this write.
+export async function recordReference(owner: string, file: Reference) {
   guard(owner);
-  const { action, ...file } = uploadSchema.parse(input);
   const path = owner + "/" + file.sha256 + "." + extensions[file.mime];
-  const previous = await findUpload(owner, file.sha256);
-  if (previous) return { asset: (await signAssets(owner, [previous]))[0] };
-
-  const store = await storage(owner);
-  if (action === "start") {
-    const result = await store.createSignedUploadUrl(path, { upsert: false });
-    if (result.data?.signedUrl) return { url: result.data.signedUrl };
-    // A previous PUT may have succeeded even if registration was interrupted.
-  }
-
-  const { asset } = await register(owner, store, path, file);
-  return { asset: (await signAssets(owner, [asset]))[0] };
-}
-
-async function register(
-  owner: string,
-  store: Awaited<ReturnType<typeof storage>>,
-  path: string,
-  file: Omit<Upload, "action">,
-) {
-  const { data: object, error } = await store.info(path);
-  if (
-    error ||
-    !object?.id ||
-    (object.size ?? object.metadata?.size) !== file.bytes ||
-    (object.contentType ?? object.metadata?.mimetype) !== file.mime
-  )
-    throw Error("Uploaded file is missing or inconsistent.");
-
-  const created = await db
+  const row = await db
     .from("studio_assets")
     .insert({ ...file, path, owner_id: owner })
     .select(fields)
     .single();
-  // Two selections of the same file may finish concurrently.
-  const asset =
-    created.error?.code === "23505"
-      ? await findUpload(owner, file.sha256)
-      : created.data;
-  if (!asset) throw Error("Asset registration failed.");
-  return { asset, duplicate: !!created.error };
+  const duplicate = row.error?.code === "23505";
+  const asset: Asset | null = duplicate
+    ? await find(owner, file.sha256)
+    : row.data;
+  if (!asset) throw Error("Cannot register this Drive file.");
+  return { duplicate, asset: preview(asset) };
+}
+
+export async function changeUpload(owner: string, input: Upload) {
+  guard(owner);
+  const { action, file_id, ...file } = uploadSchema.parse(input);
+  const token = await studioDriveToken(owner);
+  if (!token) throw Error("Drive connection required.");
+  const existing = await find(owner, file.sha256);
+  if (existing) return { asset: preview(existing) };
+  if (action === "start") return beginDriveUpload(token, file);
+  if (!file_id) throw Error("No Drive file.");
+  await finishDriveUpload(token, { ...file, file_id });
+  const { asset } = await recordReference(owner, {
+    ...file,
+    drive_file_id: file_id,
+  });
+  return { asset };
 }
 
 export async function incomingMatches(owner: string, hashes: string[]) {
@@ -131,103 +123,68 @@ export async function incomingMatches(owner: string, hashes: string[]) {
   return { existing: data.map((row) => row.sha256 as string) };
 }
 
-// Validate the account and bucket before requesting any private Drive bytes.
-// Never return storage paths, preview URLs or credentials to the connector.
-export async function importAsset(
-  owner: string,
-  hash: string,
-  read: () => Promise<{ file: Omit<Upload, "action">; bytes: Buffer }>,
-) {
-  const store = await storage(owner);
-  const previous = await findUpload(owner, hash);
-  if (previous) return { status: "duplicate", id: previous.id };
-  const { file: metadata, bytes } = await read();
-  const { action, ...file } = uploadSchema.parse({
-    ...metadata,
-    action: "finish",
-  });
-  if (
-    action !== "finish" ||
-    file.sha256 !== hash ||
-    bytes.length !== file.bytes
-  )
-    throw Error("Import mismatch.");
-  const path = owner + "/" + hash + "." + extensions[file.mime];
-  const { error } = await store.upload(path, bytes, {
-    contentType: file.mime,
-    upsert: false,
-  });
-  // A duplicate object can also be the result of a previous interrupted upload.
-  if (
-    error &&
-    !("statusCode" in error && String(error.statusCode) === "409") &&
-    !("error" in error && error.error === "Duplicate")
-  )
-    throw Error("Private upload failed.");
-  const { asset, duplicate } = await register(owner, store, path, file);
-  return { status: duplicate ? "duplicate" : "imported", id: asset.id };
+export function driveRef(asset: Asset) {
+  if (!asset.drive_file_id || !asset.sha256) throw Error("Drive file missing.");
+  return {
+    file_id: driveId.parse(asset.drive_file_id),
+    sha256: asset.sha256,
+    mime: asset.mime,
+    bytes: asset.bytes,
+  };
 }
 
 export async function loadAssets(
   owner: string,
   ids: string[],
+  hydrate = false,
 ): Promise<Asset[]> {
   guard(owner);
   const unique = [...new Set(ids)];
   const rows = new Map<string, Asset>();
-  // A batch can reference hundreds of originals and outputs. Keep PostgREST
-  // URLs short enough for the gateway, including query and column names.
   for (let i = 0; i < unique.length; i += 100) {
     const { data, error } = await db
       .from("studio_assets")
       .select(fields)
       .eq("owner_id", owner)
       .in("id", unique.slice(i, i + 100));
-    if (error) throw Error("Could not load assets.");
-    for (const item of data) rows.set(item.id, item);
+    if (error || !data) throw Error("Could not load assets.");
+    for (const asset of data) {
+      const mime = asset.mime as keyof typeof extensions;
+      if (
+        asset.owner_id !== owner ||
+        !Object.hasOwn(extensions, mime) ||
+        !sourceFields.sha256.safeParse(asset.sha256).success ||
+        asset.path !== owner + "/" + asset.sha256 + "." + extensions[mime] ||
+        !driveId.safeParse(asset.drive_file_id).success
+      )
+        throw Error("Invalid Drive reference.");
+      rows.set(asset.id, preview(asset));
+    }
   }
-  // SQL IN does not preserve carousel order.
+  if (hydrate) {
+    const pending = [...rows.values()].filter(
+      (a) => a.mime.startsWith("video/") && !a.duration,
+    );
+    const token = pending.length ? await studioDriveToken(owner) : null;
+    if (token)
+      for (const asset of pending) {
+        const info = await driveVideoInfo(token, driveRef(asset));
+        if (!info) continue;
+        const { width, height, duration } = info;
+        const { error } = await db
+          .from("studio_assets")
+          .update({ width, height, duration })
+          .eq("owner_id", owner)
+          .eq("id", asset.id)
+          .is("width", null);
+        if (error) throw Error("Cannot read video dimensions.");
+        Object.assign(asset, info);
+      }
+  }
   return ids.map((id) => {
     const asset = rows.get(id);
-    if (!asset || asset.owner_id !== owner || !validPath(owner, asset))
-      throw Error("Missing asset.");
+    if (!asset) throw Error("Missing asset.");
     return asset;
-  });
-}
-
-function validPath(owner: string, asset: Asset) {
-  const mime = asset.mime as keyof typeof extensions;
-  return (
-    Object.hasOwn(extensions, mime) &&
-    !!asset.sha256 &&
-    /^[0-9a-f]{64}$/.test(asset.sha256) &&
-    asset.path === owner + "/" + asset.sha256 + "." + extensions[mime]
-  );
-}
-
-export async function signAssets(
-  owner: string,
-  assets: Asset[],
-  seconds = 1800,
-  allowMissingPreview = false,
-): Promise<Asset[]> {
-  guard(owner);
-  if (!assets.length) return [];
-  if (assets.some((a) => a.owner_id !== owner || !validPath(owner, a)))
-    throw Error("Invalid storage path.");
-  const store = await storage(owner);
-  const { data, error } = await store.createSignedUrls(
-    assets.map((a) => a.path),
-    seconds,
-  );
-  if (error || !data) throw Error("Could not sign previews.");
-  const urls = new Map(
-    data.filter((v) => !v.error).map((v) => [v.path, v.signedUrl]),
-  );
-  return assets.map((a) => {
-    const url = urls.get(a.path) ?? undefined;
-    if (!url && !allowMissingPreview) throw Error("Missing media.");
-    return { ...a, url };
   });
 }
 
@@ -240,19 +197,20 @@ export async function listAssets(owner: string, offset = 0): Promise<Asset[]> {
     .order("created_at", { ascending: false })
     .order("id")
     .range(offset, offset + 99);
-  if (error) throw Error("Could not load library.");
-  // Keep the library browsable if a single preview is missing. Approval
-  // and delivery require every URL in the selected set to succeed.
-  return signAssets(owner, data, 1800, true);
+  if (error || !data) throw Error("Could not load library.");
+  return data.map(preview);
 }
 
 export async function mediaForDelivery(
   owner: string,
   ids: string[],
-): Promise<Array<{ url: string; mime: string }>> {
-  const files = await signAssets(owner, await loadAssets(owner, ids), 600);
-  return files.map(({ url, mime }) => {
-    if (!url) throw Error("Missing media.");
-    return { url, mime };
-  });
+  postId: string,
+) {
+  const assets = await loadAssets(owner, ids);
+  return Promise.all(
+    assets.map(async (asset) => ({
+      url: await driveDeliveryUrl(owner, asset, postId),
+      mime: asset.mime,
+    })),
+  );
 }

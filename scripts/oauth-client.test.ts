@@ -91,7 +91,7 @@ test("consent explains the effects of bundled write access", () => {
   ]);
   assert.ok(lines.includes("Delete documents and dashboard cards."));
   assert.ok(lines.includes("Create NM Business reports."));
-  assert.ok(lines.includes("Import private Studio media from Drive."));
+  assert.ok(lines.includes("Index private Drive file metadata in Studio."));
   assert.ok(lines.includes("Prepare social posts."));
 });
 
@@ -100,7 +100,7 @@ test("broader requests still show consequential permissions up front", () => {
     "View and edit WhatELZ content.",
     "View private Reel source videos and download links.",
     "Create NM Business reports.",
-    "Import private Studio media from Drive.",
+    "Index private Drive file metadata in Studio.",
     "Feature testimonials.",
     "Prepare social posts.",
     "Delete documents and dashboard cards.",

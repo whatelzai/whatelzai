@@ -22,7 +22,7 @@ async function source(asset: Asset) {
   try {
     if (!asset.url) throw Error();
     const response = await fetch(asset.url, {
-      credentials: "omit",
+      credentials: "same-origin",
       redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(90000),
@@ -225,6 +225,10 @@ async function renderVideo(
   progress: Progress,
 ) {
   const limit = format === "story" ? 60 : 90;
+  if (!asset.width || !asset.height || !asset.duration)
+    throw Error(
+      "Drive is still processing this clip. Try it again when video details are available.",
+    );
   const duration = asset.duration ?? 0;
   if (!Number.isFinite(duration) || duration < 3 || duration > limit)
     throw Error(`Choose a video from 3 to ${limit} seconds.`);

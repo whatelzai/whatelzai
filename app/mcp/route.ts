@@ -5,7 +5,7 @@ import { listReelClips } from "@/lib/reel-bank";
 import { listBriefs, writeCopy } from "@/lib/studio/copy";
 import {
   checkIncoming,
-  importIncoming,
+  indexIncoming,
   incomingSchema,
   lookupSchema,
 } from "@/lib/studio/incoming";
@@ -114,7 +114,7 @@ const TOOLS: Record<
   "reels.list_clips": (args, owner) => listReelClips(owner, args),
   "studio.list_briefs": (args, owner) => listBriefs(owner, args),
   "studio.check_incoming": (args, owner) => checkIncoming(owner, args),
-  "studio.import_incoming": (args, owner) => importIncoming(owner, args),
+  "studio.index_incoming": (args, owner) => indexIncoming(owner, args),
   "studio.write_copy": (args, owner) => writeCopy(owner, args),
   social_prepare_post: (args, owner) => preparePost(owner, args),
   social_publish_post: (args, owner) => publishPost(owner, args),
@@ -295,9 +295,9 @@ const TOOL_SCHEMAS = [
     inputSchema: schemaFor(lookupSchema),
   },
   {
-    name: "studio.import_incoming",
+    name: "studio.index_incoming",
     description:
-      "Copy one verified 00-Incoming file to the private Studio library. Use the Drive connector’s temporary download handle only after verifying ancestry. Never display the link. Creates no post or sharing permission.",
+      "Index metadata for a verified file in 00-Incoming. Check Drive ancestry first. Never provide file contents or download links. No post or permission is created.",
     inputSchema: schemaFor(incomingSchema),
   },
   {

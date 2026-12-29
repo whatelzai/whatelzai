@@ -2,6 +2,7 @@ import { z } from "zod";
 import { dailyOwner } from "@/lib/daily/server";
 import { eventMediaAdminHost } from "@/lib/event-admin/media-policy";
 import { changeUpload, listAssets, uploadSchema } from "@/lib/studio/assets";
+import { studioDriveToken } from "@/lib/studio/session";
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -25,7 +26,11 @@ export async function GET(req: Request) {
     .safeParse(new URL(req.url).searchParams.get("offset") ?? 0);
   if (!offset.success) return json({ error: "Invalid library offset." }, 400);
   try {
-    return json({ assets: await listAssets(owner, offset.data) });
+    const [assets, token] = await Promise.all([
+      listAssets(owner, offset.data),
+      studioDriveToken(owner),
+    ]);
+    return json({ assets, connected: !!token });
   } catch {
     return json(
       { error: "Could not load your library. Refresh and try again." },
@@ -54,7 +59,7 @@ export async function POST(req: Request) {
     return json(
       {
         error:
-          "Could not verify this upload in private storage. Retry with the same file.",
+          "Could not verify this upload in Google Drive. Reconnect Drive and try again.",
       },
       503,
     );

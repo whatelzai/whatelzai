@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { privateBucket } from "@/lib/reel-bank";
+import { studioReelUrl } from "@/lib/studio/drive-delivery";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
 import { clientFor, connectionStatus, disconnect } from "./connections";
 import { MetaError, chooseTrack } from "./meta";
@@ -33,9 +34,12 @@ export async function readExport(
   owner: string,
   account: ReelAccount,
   path: string,
+  previewJobId?: string,
 ) {
   if (!exportPath(owner, account, path))
     throw new QueueError("Choose an export for this account.");
+  const drive = await studioReelUrl(owner, account, path, previewJobId);
+  if (drive) return drive;
   const store = await privateBucket(owner, false);
   if (!store) throw new QueueError("Private export storage unavailable.");
   const link = await store.createSignedUrl(path, 600);
@@ -58,7 +62,7 @@ export async function listJobs(
       .eq("id", preview)
       .single();
     if (error || !data) throw new QueueError("Export not found.");
-    return { url: await readExport(owner, account, data.path) };
+    return { url: await readExport(owner, account, data.path, preview) };
   }
   const [active, history] = await Promise.all([
     scoped(owner, account)
