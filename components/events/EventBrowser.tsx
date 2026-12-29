@@ -13,6 +13,7 @@ import {
   type EventBrowseItem,
 } from "@/lib/public-events/calendar";
 import { priceLabel } from "@/lib/public-events/catalog";
+import { MeetingPoint } from "./MeetingPoint";
 export default function EventBrowser({
   events: all,
   initialMonth,
@@ -272,6 +273,11 @@ function EventRow({ event: e }: { event: Session }) {
           <strong>
             {e.timeLabel} · {e.venue}
           </strong>
+          {e.meetingPoint && (
+            <div className="mt-2">
+              <MeetingPoint session={e} />
+            </div>
+          )}
           <p>{e.note}</p>
         </div>
         {e.past ? (

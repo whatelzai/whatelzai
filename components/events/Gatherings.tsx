@@ -1,6 +1,7 @@
 import { pillars } from "./tagline";
 import { Buddy } from "./Buddy";
 import { Spotlight } from "./Spotlight";
+import { MeetingPoint } from "./MeetingPoint";
 import { publicEventNow } from "@/lib/public-events/catalog-server";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
@@ -24,8 +25,7 @@ const copy = {
     bring:
       "Wear something visible after dark and bring water. The run is free. If you stay for food, just pay for your own meal.",
     question: "How far are we running?",
-    answer:
-      "We’ll confirm the route, distance and exact meeting point before the run. Check the session page for updates.",
+    answer: "We’ll confirm the route and distance before the run.",
   },
   training: {
     heading: "Bring a task. Try it with AI.",
@@ -158,6 +158,11 @@ export function Series({ activity }: { activity: Activity }) {
                 <br />
                 {activity === "training" ? e.title + " · " : ""}
                 {e.capacity} places total
+                {e.meetingPoint && (
+                  <div className="mt-3">
+                    <MeetingPoint session={e} />
+                  </div>
+                )}
               </div>
               <Join event={e} />
             </>

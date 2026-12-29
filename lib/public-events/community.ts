@@ -42,8 +42,26 @@ export const activities = Object.keys(gatherings) as Activity[];
 export function seriesKey(slug: string) {
   return activities.find((key) => gatherings[key].slug === slug);
 }
-// Key by session so that confirming one date never changes another.
-const meetingPoints: Readonly<Partial<Record<string, string>>> = {};
+const landmark = "McDonald’s Bishan Park";
+const bishanPark = landmark + ", 1378 Ang Mo Kio Ave 1, Singapore 569981";
+const nightRun = {
+  label: "Outside " + landmark,
+  point: "Outside " + bishanPark,
+  location: bishanPark,
+  map:
+    "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(bishanPark),
+};
+// Only confirmed dates get directions. Other activities use the same park.
+const meetingPoints: Readonly<Partial<Record<string, typeof nightRun>>> = {
+  "EVT-001": nightRun,
+  "EVT-004": nightRun,
+  "EVT-006": nightRun,
+  "EVT-007": nightRun,
+  "EVT-010": nightRun,
+  "EVT-012": nightRun,
+  "EVT-015": nightRun,
+};
 
 // Append a new number for each date. Never renumber existing links, even after cancellation.
 export const schedule: readonly [number, string, Kind][] = [
@@ -85,8 +103,9 @@ export function occurrence(
   const amount = kind === "training" ? 2000 : 0;
   const price = amount ? "S$" + amount / 100 : "Free";
   const id = "EVT-" + String(number).padStart(3, "0");
-  const meetingPoint = meetingPoints[id] ?? null;
-  const note = s.note + " Meeting point " + (meetingPoint ?? "TBC") + ".";
+  const meeting = meetingPoints[id];
+  const meetingPoint = meeting?.point ?? null;
+  const note = meeting ? s.note : s.note + " Meeting point TBC.";
   const stamp = (time: string) => date.replaceAll("-", "") + "T" + time + "00";
   const instant = (time: string) =>
     date + "T" + time.slice(0, 2) + ":" + time.slice(2) + ":00+08:00";
@@ -97,8 +116,10 @@ export function occurrence(
     text: "WhatELZ AI | " + title,
     dates: stamp(s.start) + "/" + stamp(s.end),
     ctz: "Asia/Singapore",
-    location: [meetingPoint, s.venue, "Singapore"].filter(Boolean).join(", "),
-    details: price + " · " + note,
+    location: meeting?.location ?? s.venue + ", Singapore",
+    details: meeting
+      ? [price + " · " + s.venue, meeting.point, meeting.map, note].join("\n")
+      : price + " · " + note,
   });
   return {
     ...s,
@@ -108,6 +129,8 @@ export function occurrence(
     title,
     note,
     meetingPoint,
+    meetingPointLabel: meeting?.label ?? null,
+    meetingPointUrl: meeting?.map ?? null,
     capacity: 10,
     amount,
     price,

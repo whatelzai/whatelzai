@@ -1,3 +1,5 @@
+import { communityById } from "./community";
+
 // Public projection only: never spread database metadata or internal notes.
 export type EventTopic = "ai" | "money" | "combined";
 export type EventFormat = "weekly" | "sharing" | "intensive";
@@ -110,6 +112,9 @@ export function projectEvent(row: CatalogRow): CatalogEvent | null {
   )
     return null;
   const id = text(m.event_id, 100) || row.id;
+  // Tickets and confirmations must use the same directions as the signup page.
+  const session = m.event_key === id ? communityById(id, 0) : undefined;
+  const meeting = session?.date === row.date ? session : undefined;
   const startsAt = timestamp(m.starts_at),
     endsAt = timestamp(m.ends_at);
   const format: EventFormat =
@@ -175,8 +180,8 @@ export function projectEvent(row: CatalogRow): CatalogEvent | null {
         ? `${new Date(startsAt).toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit" })}–${new Date(endsAt).toLocaleTimeString("en-SG", { timeZone: "Asia/Singapore", hour: "numeric", minute: "2-digit" })} · Singapore time`
         : null,
     venue: text(m.public_venue, 200) || row.location,
-    address: text(m.public_address, 300),
-    venueUrl: httpsUrl(m.public_venue_url),
+    address: meeting?.meetingPoint ?? text(m.public_address, 300),
+    venueUrl: meeting?.meetingPointUrl ?? httpsUrl(m.public_venue_url),
     poster: safePoster(m.public_poster),
     posterWidth: num(m.poster_width) || 1080,
     posterHeight: num(m.poster_height) || 1440,

@@ -70,7 +70,10 @@ export function shareCard(slug: string): ShareCard | undefined {
       where: venue,
       title: title + " · " + venue,
       description:
-        [dateLabel, timeLabel, price].join(" · ") + ". " + invitations[kind],
+        [dateLabel, timeLabel, price].join(" · ") +
+        ". " +
+        (session.meetingPointLabel ? session.meetingPointLabel + ". " : "") +
+        invitations[kind],
     };
   }
   if (activity === "training") {

@@ -2,6 +2,7 @@ import EventQuotes from "@/components/events/EventQuotes";
 import CatalogPage from "@/components/events/CatalogPage";
 import { publicEventMetadata } from "@/lib/public-events/page";
 import { Series } from "@/components/events/Gatherings";
+import { MeetingPoint } from "@/components/events/MeetingPoint";
 import { Buddy } from "@/components/events/Buddy";
 import { shareCard, communityEventMetadata } from "@/lib/public-events/share";
 import { communityById, seriesKey } from "@/lib/public-events/community";
@@ -62,6 +63,16 @@ export default async function Page({ params }: Props) {
               <br />
               {e.venue}
             </p>
+            {e.meetingPoint && (
+              <p>
+                <MeetingPoint session={e} />
+              </p>
+            )}
+            {e.kind === "running" && (
+              <p>
+                Coming alone? Look for Edmund. I’ll be there to welcome you.
+              </p>
+            )}
             <p>{e.note}</p>
             <a href={e.calendar} target="_blank" rel="noopener noreferrer">
               Add to Google Calendar ↗
