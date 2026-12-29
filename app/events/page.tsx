@@ -5,6 +5,7 @@ import {
   publicEventNow,
 } from "@/lib/public-events/catalog-server";
 import { nextCommunitySessions } from "@/lib/public-events/community";
+import { communityCard, shareMetadata } from "@/lib/public-events/share";
 import EventBrowser from "@/components/events/EventBrowser";
 import { browseItems, validMonth } from "@/lib/public-events/calendar";
 import "../offers.css";
@@ -12,6 +13,7 @@ import "./event-experience.css";
 import "./catalog.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
+  ...shareMetadata(communityCard, "/events"),
   title: "Singapore events | WhatELZ AI",
   description:
     "Find community runs, hands-on AI training, reading picnics and workshops in Singapore.",

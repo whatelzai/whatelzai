@@ -5,6 +5,7 @@ import { publicEventNow } from "@/lib/public-events/catalog-server";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import {
+  activities,
   gatherings,
   nextCommunitySessions,
   type Activity,
@@ -51,10 +52,6 @@ const copy = {
       "Sharing is optional. Come for the quiet reading time and join the conversation when you feel like it.",
   },
 };
-export const keys = Object.keys(gatherings) as Activity[];
-export function seriesKey(slug: string) {
-  return keys.find((k) => gatherings[k].slug === slug);
-}
 export function Join({ event }: { event: CommunitySession }) {
   return (
     <Link href={event.path} className="g-join">
@@ -77,7 +74,7 @@ export function HomeEvents() {
           </Link>
         </header>
         <div className="chapter-stack">
-          {keys.map((k, i) => {
+          {activities.map((k, i) => {
             const s = gatherings[k];
             return (
               <Link
@@ -127,7 +124,7 @@ export function HomeEvents() {
             So I’ve put all three on my calendar. Come along, even if you don’t
             know anyone yet.
           </p>
-          <strong>Edmund Lin</strong>
+          <strong>Edmund</strong>
           <Link className="g-more" href="/about">
             More about me <ArrowUpRight size={18} />
           </Link>
@@ -205,7 +202,7 @@ export function Series({ activity }: { activity: Activity }) {
         </aside>
       )}
       <nav aria-label="More gatherings" className="g-links">
-        {keys
+        {activities
           .filter((k) => k !== activity)
           .map((k) => (
             <Link

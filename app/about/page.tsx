@@ -18,7 +18,7 @@ export default async function AboutPage() {
           {s.portrait_url && (
             <Image
               src={s.portrait_url}
-              alt={s.owner_name}
+              alt={s.owner_first_name}
               fill
               sizes="(max-width:700px) 85vw, 45vw"
               priority

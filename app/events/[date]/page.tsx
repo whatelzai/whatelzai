@@ -1,9 +1,10 @@
 import EventQuotes from "@/components/events/EventQuotes";
 import CatalogPage from "@/components/events/CatalogPage";
 import { publicEventMetadata } from "@/lib/public-events/page";
-import { Series, seriesKey } from "@/components/events/Gatherings";
+import { Series } from "@/components/events/Gatherings";
 import { Buddy } from "@/components/events/Buddy";
-import { communityById, gatherings } from "@/lib/public-events/community";
+import { shareCard, communityEventMetadata } from "@/lib/public-events/share";
+import { communityById, seriesKey } from "@/lib/public-events/community";
 import {
   loadPublicEvents,
   publicEventNow,
@@ -20,50 +21,10 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ date: string }> };
 export async function generateMetadata({ params }: Props) {
   const { date } = await params;
-  const k = seriesKey(date);
-  if (k) {
-    const series = gatherings[k];
-    const title = series.day + " " + series.label + " in Singapore";
-    const description = {
-      running:
-        "Join a free run at Bishan–Ang Mo Kio Park and stay for supper. Come solo or with a friend.",
-      training:
-        "Free AI Build Table in Bishan, 7–9 pm, or S$20 hands-on AI Training in Paya Lebar. Bring your own laptop.",
-      books:
-        "Bring your own book and breakfast to Bishan–Ang Mo Kio Park. Read together on Saturday mornings for free.",
-    }[k];
-    const url = "https://whatelz.ai/events/" + date;
-    const images = [
-      "https://whatelz.ai/api/og?" +
-        new URLSearchParams({
-          title: series.day + " " + series.label,
-          subtitle:
-            k === "training"
-              ? "Free AI Build Table in Bishan · S$20 training in Paya Lebar"
-              : series.venue + " · " + series.timeLabel + " · Free",
-        }),
-    ];
-    return {
-      title,
-      description,
-      alternates: { canonical: url },
-      openGraph: { title, description, url, images, type: "website" as const },
-      twitter: {
-        card: "summary_large_image" as const,
-        title,
-        description,
-        images,
-      },
-    };
-  }
-  const session = communityById(date, publicEventNow());
-  if (session)
-    return {
-      title: session.title + " · " + session.dateLabel,
-      robots: { index: false },
-      referrer: "no-referrer" as const,
-    };
-  return publicEventMetadata(date);
+  const card = shareCard(date);
+  return card?.activity
+    ? communityEventMetadata(card)
+    : publicEventMetadata(date);
 }
 export default async function Page({ params }: Props) {
   const { date } = await params;
