@@ -3,6 +3,12 @@ import { z } from "zod";
 import { TOOL_SCOPES, WRITE_VERBS } from "@/lib/mcp-actions";
 import { listReelClips } from "@/lib/reel-bank";
 import { listBriefs, writeCopy } from "@/lib/studio/copy";
+import {
+  checkIncoming,
+  importIncoming,
+  incomingSchema,
+  lookupSchema,
+} from "@/lib/studio/incoming";
 import { compactTools, resolveCall } from "@/lib/mcp-compact";
 import { mcpOrigin } from "@/lib/mcp-host";
 import { preparePost, publishPost } from "@/lib/social/publish";
@@ -52,6 +58,7 @@ import {
   readReports,
 } from "@/lib/nm-mcp-server";
 type ToolArgs = Record<string, unknown>;
+export const maxDuration = 180;
 
 // One operation per call keeps the version guard and each mutation atomic.
 const section = {
@@ -106,6 +113,8 @@ const TOOLS: Record<
 > = {
   "reels.list_clips": (args, owner) => listReelClips(owner, args),
   "studio.list_briefs": (args, owner) => listBriefs(owner, args),
+  "studio.check_incoming": (args, owner) => checkIncoming(owner, args),
+  "studio.import_incoming": (args, owner) => importIncoming(owner, args),
   "studio.write_copy": (args, owner) => writeCopy(owner, args),
   social_prepare_post: (args, owner) => preparePost(owner, args),
   social_publish_post: (args, owner) => publishPost(owner, args),
@@ -279,6 +288,18 @@ const TOOL_SCHEMAS = [
     },
   },
 
+  {
+    name: "studio.check_incoming",
+    description:
+      "Check up to 80 SHA-256 hashes from the private 00-Incoming folder. Returns only the matching hashes.",
+    inputSchema: schemaFor(lookupSchema),
+  },
+  {
+    name: "studio.import_incoming",
+    description:
+      "Copy one verified 00-Incoming file to the private Studio library. Use the Drive connector’s temporary download handle only after verifying ancestry. Never display the link. Creates no post or sharing permission.",
+    inputSchema: schemaFor(incomingSchema),
+  },
   {
     name: "studio.list_briefs",
     description:

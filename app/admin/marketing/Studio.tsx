@@ -26,6 +26,7 @@ import {
   planSlots,
 } from "@/lib/studio/model";
 import { uploadFile } from "@/lib/studio/upload";
+import { inboxUrl } from "@/lib/studio/inbox";
 import { canMakeReel, renderFiles } from "@/lib/studio/render";
 import { api, media, unique } from "./client";
 import Queue from "./Queue";
@@ -371,6 +372,21 @@ export default function Studio() {
                   <h2>Source material</h2>
                   <small>Private</small>
                 </div>
+                <p className="text-sm">
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    href={inboxUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open 00-Incoming in Drive ↗
+                  </a>
+                  <span className="mt-1 block text-xs opacity-75">
+                    Codex checks hourly while your Mac is awake and the app is
+                    running. Use a subfolder for each shoot or add files here
+                    for immediate access.
+                  </span>
+                </p>
                 <label>
                   Collection
                   <input
