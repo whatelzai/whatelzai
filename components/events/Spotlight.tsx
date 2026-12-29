@@ -90,7 +90,19 @@ export function Spotlight({ events }: { events: CommunitySession[] }) {
                 </span>
                 <span>
                   <MapPin size={20} />
-                  {event.venue}, Singapore
+                  {event.meetingPointUrl ? (
+                    <a
+                      href={event.meetingPointUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {event.venue}
+                      <br />
+                      <u>{event.meetingPointLabel}</u> ↗
+                    </a>
+                  ) : (
+                    event.venue + ", Singapore"
+                  )}
                 </span>
               </div>
               <div className="spot-actions">
