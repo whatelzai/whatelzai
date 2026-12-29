@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FolderOpen,
+  Film,
+  Image as ImageIcon,
   ImagePlus,
   RefreshCw,
   Search,
@@ -41,21 +43,40 @@ const voices = {
 };
 type Batch = Extract<Command, { action: "draft" }>;
 const exportsPrefix = "Exports / ";
-function Thumb({ a }: { a: Asset }) {
-  if (!a.url) return <small>Missing file</small>;
+function Thumb({ a, connected }: { a: Asset; connected: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (!a.url || !connected || failed) {
+    const Icon = a.mime.startsWith("video") ? Film : ImageIcon;
+    return (
+      <span className="m-auto flex flex-col items-center gap-1 text-xs">
+        <Icon size={24} />
+        {a.mime.split("/")[1].toUpperCase()} ·{" "}
+        {a.bytes >= 1024 ** 3
+          ? (a.bytes / 1024 ** 3).toFixed(1) + " GB"
+          : Math.max(0.1, a.bytes / 1024 ** 2).toFixed(1) + " MB"}
+      </span>
+    );
+  }
   return a.mime.startsWith("video") ? (
     <>
-      <video muted playsInline preload="metadata" src={a.url + "#t=0.1"} />
-      <small>{Math.round(a.duration ?? 0)}s</small>
+      <video
+        muted
+        playsInline
+        preload="metadata"
+        onError={() => setFailed(true)}
+        src={a.url + "#t=0.1"}
+      />
+      {a.duration && <small>{Math.round(a.duration)}s</small>}
     </>
   ) : (
     // Signed previews are private and must not enter the Next image cache.
     // eslint-disable-next-line @next/next/no-img-element
-    <img loading="lazy" src={a.url} alt="" />
+    <img loading="lazy" src={a.url} onError={() => setFailed(true)} alt="" />
   );
 }
 
 export default function Studio() {
+  const [connected, setConnected] = useState(false);
   const [tab, setTab] = useState<Tab>("Library"),
     [busy, setBusy] = useState("Loading library…"),
     [notice, setNotice] = useState(""),
@@ -93,9 +114,11 @@ export default function Studio() {
     setOlder(data.posts.length === 100);
   }, []);
   const load = useCallback(async (offset = 0) => {
-    const { assets } = await api<{ assets: Asset[] }>(
-      "/assets?offset=" + offset,
-    );
+    const { assets, connected } = await api<{
+      assets: Asset[];
+      connected: boolean;
+    }>("/assets?offset=" + offset);
+    setConnected(connected);
     setLibrary((current) =>
       offset ? unique([...current, ...assets]) : assets,
     );
@@ -242,7 +265,14 @@ export default function Studio() {
       throw Error(
         "Shorten the copy or deselect Threads. Threads allows 500 characters and Instagram 2,200.",
       );
-    const source = await media(selected.map((a) => a.id));
+    const needsMedia = kinds.some((k) => k !== "threads");
+    if (needsMedia && !connected)
+      throw Error(
+        "Connect Google Drive from the Library before rendering media.",
+      );
+    const source = needsMedia
+      ? await media(selected.map((a) => a.id))
+      : selected;
     for (const kind of kinds) {
       const lines = source.map((a) => overlays[a.id] ?? "");
       const group = (exportsPrefix + campaign).slice(0, 160);
@@ -382,77 +412,97 @@ export default function Studio() {
                     Open 00-Incoming in Drive ↗
                   </a>
                   <span className="mt-1 block text-xs opacity-75">
-                    Codex checks hourly while your Mac is awake and the app is
-                    running. Use a subfolder for each shoot or add files here
-                    for immediate access.
+                    Photos and videos stay in Drive. Codex checks this folder
+                    hourly while your Mac is awake and the app is running.
                   </span>
                 </p>
-                <label>
-                  Collection
-                  <input
-                    maxLength={160}
-                    placeholder="e.g. Bishan Night Run · January"
-                    value={collection}
-                    onChange={(e) => setCollection(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Notes & tags
-                  <textarea
-                    value={notes}
-                    maxLength={2000}
-                    rows={2}
-                    placeholder="What happened? Who’s in it? #running"
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </label>
-                <div className={s.actions}>
-                  <button
-                    className={s.primary}
-                    onClick={() => files.current?.click()}
+                {!connected ? (
+                  <form
+                    className={s.stack}
+                    method="post"
+                    action="/api/studio/connect"
                   >
-                    <Upload size={17} />
-                    Add files
-                  </button>
-                  <button
-                    className={s.secondary}
-                    onClick={() => folder.current?.click()}
-                  >
-                    <FolderOpen size={17} />
-                    Folder
-                  </button>
-                  <input
-                    hidden
-                    ref={files}
-                    type="file"
-                    multiple
-                    accept="image/jpeg,image/webp,image/png,video/mp4,video/quicktime,.mov"
-                    onChange={(e) => upload(e.target.files)}
-                  />
-                  <input
-                    hidden
-                    ref={folder}
-                    type="file"
-                    multiple
-                    {...{ webkitdirectory: "" }}
-                    onChange={(e) => upload(e.target.files)}
-                  />
-                </div>
-                <small>
-                  JPEG, PNG, WebP, MP4 or MOV · Up to 100 MiB each. Leave the
-                  collection blank to use folder names.
-                </small>
-                {errors.length > 0 && (
-                  <details className={s.error}>
-                    <summary>
-                      {errors.length === 1
-                        ? "1 file needs attention"
-                        : errors.length + " files need attention"}
-                    </summary>
-                    {errors.map((e, i) => (
-                      <p key={i}>{e}</p>
-                    ))}
-                  </details>
+                    <button className={s.primary} type="submit">
+                      <FolderOpen size={16} />
+                      Connect Google Drive
+                    </button>
+                    <small>
+                      Optional for editing and previews. Google asks for
+                      temporary read access to all Drive files and permission to
+                      edit files opened or created with Studio. You can browse
+                      the index without connecting.
+                    </small>
+                  </form>
+                ) : (
+                  <>
+                    <label>
+                      Collection
+                      <input
+                        maxLength={160}
+                        placeholder="e.g. Bishan Night Run · January"
+                        value={collection}
+                        onChange={(e) => setCollection(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Notes & tags
+                      <textarea
+                        value={notes}
+                        maxLength={2000}
+                        rows={2}
+                        placeholder="What happened? Who’s in it? #running"
+                        onChange={(e) => setNotes(e.target.value)}
+                      />
+                    </label>
+                    <div className={s.actions}>
+                      <button
+                        className={s.primary}
+                        onClick={() => files.current?.click()}
+                      >
+                        <Upload size={17} />
+                        Add files
+                      </button>
+                      <button
+                        className={s.secondary}
+                        onClick={() => folder.current?.click()}
+                      >
+                        <FolderOpen size={17} />
+                        Folder
+                      </button>
+                      <input
+                        hidden
+                        ref={files}
+                        type="file"
+                        multiple
+                        accept="image/jpeg,image/webp,image/png,video/mp4,video/quicktime,.mov"
+                        onChange={(e) => upload(e.target.files)}
+                      />
+                      <input
+                        hidden
+                        ref={folder}
+                        type="file"
+                        multiple
+                        {...{ webkitdirectory: "" }}
+                        onChange={(e) => upload(e.target.files)}
+                      />
+                    </div>
+                    <small>
+                      Direct uploads and renders go to My Drive / Whatelzai
+                      Studio. For files over 100 MiB, use 00-Incoming.
+                    </small>
+                    {errors.length > 0 && (
+                      <details className={s.error}>
+                        <summary>
+                          {errors.length === 1
+                            ? "1 file needs attention"
+                            : errors.length + " files need attention"}
+                        </summary>
+                        {errors.map((e, i) => (
+                          <p key={i}>{e}</p>
+                        ))}
+                      </details>
+                    )}
+                  </>
                 )}
               </div>
               <div className={s.stack}>
@@ -496,33 +546,62 @@ export default function Studio() {
                     {shown.map((a) => {
                       const i = selected.findIndex((x) => x.id === a.id);
                       return (
-                        <button
-                          type="button"
-                          aria-pressed={i >= 0}
-                          key={a.id}
-                          title={
-                            a.filename + " · " + a.collection + " · " + a.notes
-                          }
-                          onClick={() => {
-                            if (i < 0 && n >= 10) {
-                              setError("Choose up to 10 files.");
-                              return;
+                        <div className="min-w-0" key={a.id}>
+                          <button
+                            type="button"
+                            aria-pressed={i >= 0}
+                            className="w-full"
+                            title={
+                              a.filename +
+                              " · " +
+                              a.collection +
+                              " · " +
+                              a.notes
                             }
-                            setError("");
-                            select(
-                              i < 0
-                                ? [...selected, a]
-                                : selected.filter((x) => x.id !== a.id),
-                            );
-                          }}
-                        >
-                          <span className={s.tile}>
-                            <Thumb a={a} />
-                            {i >= 0 && <b>{i + 1}</b>}
-                          </span>
-                          <span>{a.filename}</span>
-                          <small>{a.collection}</small>
-                        </button>
+                            onClick={() => {
+                              if (i < 0 && n >= 10) {
+                                setError("Choose up to 10 files.");
+                                return;
+                              }
+                              setError("");
+                              select(
+                                i < 0
+                                  ? [...selected, a]
+                                  : selected.filter((x) => x.id !== a.id),
+                              );
+                            }}
+                          >
+                            <span className={s.tile}>
+                              <Thumb
+                                a={a}
+                                connected={
+                                  connected &&
+                                  (i >= 0 ||
+                                    (a.mime.startsWith("image/") &&
+                                      a.bytes <= 4 * 1024 ** 2))
+                                }
+                              />
+                              {i >= 0 && <b>{i + 1}</b>}
+                            </span>
+                            <span>{a.filename}</span>
+                            <small>{a.collection}</small>
+                          </button>
+                          {a.drive_file_id && (
+                            <a
+                              className="text-xs underline underline-offset-2"
+                              href={
+                                "https://drive.google.com/file/d/" +
+                                encodeURIComponent(a.drive_file_id) +
+                                "/view"
+                              }
+                              rel="noreferrer"
+                              target="_blank"
+                              aria-label={"Open " + a.filename + " in Drive"}
+                            >
+                              Open in Drive ↗
+                            </a>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -594,7 +673,7 @@ export default function Studio() {
               {selected.map((a, i) => (
                 <div className={s.slide} key={a.id}>
                   <span className={s.tile}>
-                    <Thumb a={a} />
+                    <Thumb a={a} connected={connected} />
                   </span>
                   <div>
                     <div className={s.row}>

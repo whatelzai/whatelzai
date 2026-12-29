@@ -66,9 +66,9 @@ export default async function Marketing() {
         <section>
           <h2 className="mb-2 text-xl font-semibold">Google Drive</h2>
           <p className="mb-4 text-sm">
-            Studio copies new files from 00-Incoming and its subfolders.
-            Originals stay in Drive. Check permission before adding a copy to
-            Cleared for reuse.
+            Studio indexes names, folders and file details from 00-Incoming.
+            Originals stay in Drive. Direct uploads and new renders go to My
+            Drive / Whatelzai Studio. Check permission before sharing media.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {library.map(([name, desc, id, Icon]) => (

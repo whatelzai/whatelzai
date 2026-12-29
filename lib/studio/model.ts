@@ -5,6 +5,7 @@ export type Asset = {
   id: string;
   owner_id: string;
   path: string;
+  drive_file_id?: string | null;
   filename: string;
   mime: string;
   bytes: number;
@@ -12,8 +13,8 @@ export type Asset = {
   notes: string;
   created_at: string;
   sha256: string | null;
-  width: number;
-  height: number;
+  width: number | null;
+  height: number | null;
   duration: number | null;
   url?: string;
 };
@@ -117,6 +118,8 @@ export function outputValid(format: Format, assets: Asset[]) {
     if (format === "reel" || (format === "story" && a.mime === "video/mp4"))
       return (
         a.mime === "video/mp4" &&
+        a.width !== null &&
+        a.height !== null &&
         Math.abs(a.width / a.height - 9 / 16) < 0.01 &&
         (a.duration ?? 0) >= 3 &&
         (a.duration ?? 0) <= (format === "story" ? 60 : 90)

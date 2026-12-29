@@ -77,7 +77,7 @@ test("Studio actions use ChatGPT-bound dashboard grants only", () => {
     [read, "dashboard:read"],
     [write, "dashboard:write"],
     ["studio.check_incoming", "dashboard:read"],
-    ["studio.import_incoming", "dashboard:write"],
+    ["studio.index_incoming", "dashboard:write"],
   ]) {
     assert.equal(TOOL_SCOPES[action], scope);
     const allowed = (stored: string[]) =>

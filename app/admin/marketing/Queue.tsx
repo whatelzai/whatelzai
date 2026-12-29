@@ -117,7 +117,7 @@ function Review({
                     const [file] = await media([a.id]);
                     const res = await fetch(file.url!, {
                       cache: "no-store",
-                      credentials: "omit",
+                      credentials: "same-origin",
                     });
                     if (!res.ok) throw Error("Download failed.");
                     download(

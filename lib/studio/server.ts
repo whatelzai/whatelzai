@@ -1,13 +1,15 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin as db } from "@/lib/supabase-server";
-import { privateBucket } from "@/lib/reel-bank";
 import { accounts } from "@/lib/reels/model";
 import { deliveryStatus, verifyDelivery } from "./delivery";
-import { loadAssets, signAssets } from "./assets";
+import { loadAssets } from "./assets";
+import { driveDeliveryConfigured, verifyDriveDelivery } from "./drive-delivery";
 import { outputValid, type Post, type Command, type Asset } from "./model";
 
 export class StudioError extends Error {}
+const needsDrive =
+  "Automatic Instagram delivery needs a background Drive connection. Save drafts or post manually for now.";
 function table(owner: string) {
   if (!owner || owner !== process.env.WHATELZ_OWNER_USER_ID)
     throw Error("Owner required");
@@ -27,7 +29,9 @@ export async function listPosts(owner: string, offset = 0) {
     await Promise.all(
       accounts.map(async (account) => {
         const [ig, threads] = await Promise.all([
-          deliveryStatus(owner, account, "photo"),
+          driveDeliveryConfigured()
+            ? deliveryStatus(owner, account, "photo")
+            : needsDrive,
           deliveryStatus(owner, account, "threads"),
         ]);
         return [
@@ -79,6 +83,8 @@ async function approve(
     )
   )
     throw new StudioError("Choose a future time for every post.");
+  if (rows.some((p) => p.format !== "threads") && !driveDeliveryConfigured())
+    throw new StudioError(needsDrive);
   const targets = new Map(
     rows.map((p) => [
       p.account + (p.format === "threads" ? "/threads" : "/instagram"),
@@ -93,37 +99,27 @@ async function approve(
   const reason = checks.find(Boolean);
   if (reason) throw new StudioError(reason);
   const exports = [];
+  const media = new Map<string, Asset>();
   for (const p of rows) {
     const assets = await loadAssets(owner, p.asset_ids);
     if (!outputValid(p.format, assets))
       throw new StudioError("Rebuild the media and review it again.");
-    // Verify existence just before locking the reviewed snapshot. The provider receives a new URL at delivery.
-    await signAssets(owner, assets, 60);
-    let export_path = null;
-    if (p.format === "reel") {
-      const bucket = await privateBucket(owner, true);
-      if (!bucket) throw new StudioError("Reel storage unavailable.");
-      // Both target and media are immutable after draft creation. Reuse this
-      // exact export after a slot conflict or a lost approval response.
-      export_path = [owner, "exports", p.account, p.id + ".mp4"].join("/");
-      const copy = await db.storage
-        .from("studio-assets")
-        .copy(assets[0].path, export_path, {
-          destinationBucket: "elz-reel-bank-private",
-        });
-      if (copy.error) {
-        const { data: object } = await bucket.info(export_path);
-        if (
-          !object?.id ||
-          (object.size ?? object.metadata?.size) !== assets[0].bytes ||
-          (object.contentType ?? object.metadata?.mimetype) !== "video/mp4"
-        )
-          throw new StudioError(
-            "Cannot prepare the private Reel export. Check storage and try again.",
-          );
-      }
-    }
+    for (const asset of assets) media.set(asset.id, asset);
+    // A Studio Reel job's existing path field identifies its post, never an object.
+    const export_path =
+      p.format === "reel"
+        ? [owner, "exports", p.account, p.id + ".mp4"].join("/")
+        : null;
     exports.push({ id: p.id, revision: p.revision, export_path });
+  }
+  if (media.size) {
+    try {
+      await verifyDriveDelivery(owner, [...media.values()]);
+    } catch {
+      throw new StudioError(
+        "Drive could not verify the reviewed files for delivery. Check access or post manually. Your drafts are saved.",
+      );
+    }
   }
   const result = await db.rpc("approve_studio", {
     p_owner: owner,
@@ -142,7 +138,7 @@ export async function studioCommand(owner: string, input: Command) {
   const posts = table(owner);
   if (input.action === "media")
     return {
-      assets: await signAssets(owner, await loadAssets(owner, input.ids)),
+      assets: await loadAssets(owner, input.ids, true),
     };
   if (input.action === "approve") return approve(owner, input.items);
   if (input.action === "draft") {

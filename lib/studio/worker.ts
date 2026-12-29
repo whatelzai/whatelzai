@@ -93,7 +93,7 @@ export async function advancePost(post: Work, now: number, move = change) {
       const media =
         format === "threads"
           ? []
-          : await mediaForDelivery(owner_id, post.asset_ids);
+          : await mediaForDelivery(owner_id, post.asset_ids, post.id);
       if (media.length !== post.asset_ids.length)
         throw new MetaError("Missing or unexpected media.");
       const container = await client.create(post.caption, media);

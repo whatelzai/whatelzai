@@ -1,105 +1,87 @@
 import { strict as assert } from "node:assert";
-import { createHash } from "node:crypto";
-import { inboxId } from "../lib/studio/inbox";
-import { inspectMedia } from "../lib/studio/inspect-media";
-import sharp from "sharp";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import { inboxId } from "../lib/studio/inbox";
 import type { Asset } from "../lib/studio/model";
 import { uploadFile } from "../lib/studio/upload";
 import { eventMediaAdminHost } from "../lib/event-admin/media-policy";
 
-const owner = "owner";
-const input = {
-  action: "start" as const,
+const owner = randomUUID();
+const file = {
   filename: "练习.jpg",
-  collection: "Summer",
-  notes: "One morning",
-  bytes: 123,
   mime: "image/jpeg" as const,
-  width: 800,
-  height: 600,
-  duration: null,
+  bytes: 123,
   sha256: "a".repeat(64),
 };
-
+const source = {
+  ...file,
+  folder_id: inboxId,
+  file_id: "private1",
+  folders: ["Run", "Bishan"],
+};
+const upload = {
+  ...file,
+  action: "start" as const,
+  width: 1080,
+  height: 1350,
+  duration: null,
+  collection: "Exports / Run",
+  notes: "",
+};
+const origin = "https://admin.whatelz.ai";
+const url = origin + "/api/studio/assets";
+const googleUrl =
+  "https://www.googleapis.com/upload/drive/v3/files?upload_id=private";
 function fixture() {
   const rows: Asset[] = [];
-  const config = {
-    public: false,
-    file_size_limit: 104857600,
-    allowed_mime_types: [input.mime],
-  };
-  const object = { id: "file", contentType: "image/jpeg", size: input.bytes };
-  const store = {
-    async upload(
-      path: string,
-      bytes: Buffer,
-      options: { upsert: boolean; contentType: string },
-    ) {
-      assert.equal(options.upsert, false);
-      assert.equal(
-        path,
-        owner + "/" + createHash("sha256").update(bytes).digest("hex") + ".jpg",
-      );
-      object.size = bytes.length;
-      object.contentType = options.contentType;
-      return { error: null as { statusCode: string } | null };
-    },
-    async createSignedUploadUrl(path: string, options: { upsert: boolean }) {
-      assert.equal(options.upsert, false);
-      return { data: { signedUrl: "put/" + path } };
-    },
-    async info() {
-      return { data: object };
-    },
-    async createSignedUrls(paths: string[], seconds: number) {
-      return {
-        data: paths
-          .filter(() => !!object.id)
-          .map((path) => ({ path, signedUrl: seconds + "/" + path }))
-          .reverse(),
-      };
-    },
-  };
+  const calls: string[] = [];
+  const state = { connected: true, good: true };
   const db = {
-    storage: { getBucket: async () => ({ data: config }), from: () => store },
-    from(name: string) {
-      assert.equal(name, "studio_assets");
-      let hash: string;
+    get storage(): never {
+      throw Error("Supabase object storage is forbidden.");
+    },
+    from(table: string) {
+      assert.equal(table, "studio_assets");
+      const eqs: Record<string, string> = {};
       let pending: Asset;
       return {
         select() {
           return this;
         },
-        eq(key: string, value: string) {
-          if (key === "owner_id") assert.equal(value, owner);
-          else if (key === "sha256") hash = value;
+        eq(k: string, v: string) {
+          if (k === "owner_id") assert.equal(v, owner);
+          eqs[k] = v;
           return this;
         },
         async maybeSingle() {
-          return { data: rows.find((a) => a.sha256 === hash) ?? null };
+          return { data: rows.find((a) => a.sha256 === eqs.sha256) ?? null };
         },
-        insert(row: Asset) {
-          pending = row;
+        async in(k: "id" | "sha256", values: string[]) {
+          assert.equal(eqs.owner_id, owner);
+          assert.ok(values.length <= 100);
+          return { data: rows.filter((r) => values.includes(String(r[k]))) };
+        },
+        insert(a: Asset) {
+          assert.equal(a.owner_id, owner);
+          assert.ok(
+            !("url" in a) &&
+              !("file_id" in a) &&
+              !("download_url" in a) &&
+              !("action" in a),
+          );
+          pending = a;
           return this;
         },
         async single() {
-          const row = { ...pending, id: String(rows.length) };
-          rows.push(row);
-          return { data: row };
-        },
-        async in(key: string, ids: string[]) {
-          assert.ok(ids.length <= 100);
-          if (key === "sha256")
-            return {
-              data: rows.filter((a) => a.sha256 && ids.includes(a.sha256)),
-            };
-          assert.equal(key, "id");
-          return { data: rows.filter((a) => ids.includes(a.id)) };
+          if (rows.some((a) => a.sha256 === pending.sha256))
+            return { data: null, error: { code: "23505" } };
+          const data = { ...pending, id: randomUUID() };
+          rows.push(data);
+          return { data, error: null };
         },
         order() {
           return this;
@@ -111,273 +93,218 @@ function fixture() {
       };
     },
   };
-  function load<T>(file: string, mocks: Record<string, unknown>) {
+  const mocks: Record<string, unknown> = {
+    "server-only": {},
+    zod: { z },
+    "@/lib/supabase-server": { supabaseAdmin: db },
+    "@/lib/daily/server": { dailyOwner: async () => owner },
+    "@/lib/event-admin/media-policy": { eventMediaAdminHost },
+    "./inbox": { inboxId },
+    "./drive": {
+      async beginDriveUpload() {
+        calls.push("begin");
+        return { url: googleUrl, file_id: "private2" };
+      },
+      async finishDriveUpload() {
+        calls.push("finish");
+        if (!state.good) throw Error("checksum mismatch");
+      },
+      async readDriveMedia() {
+        calls.push("read");
+        return new Response("verified file");
+      },
+    },
+    "./session": {
+      studioDriveToken: async () => (state.connected ? "session" : null),
+    },
+    "./drive-delivery": {
+      driveDeliveryUrl: async (u: string, a: Asset, post: string) => {
+        assert.equal(u, owner);
+        return post + "/" + a.id;
+      },
+    },
+  };
+  function load<T>(name: string) {
     const exports = {} as T;
     vm.runInNewContext(
       ts.transpile(
-        readFileSync(new URL("../" + file, import.meta.url), "utf8"),
+        readFileSync(new URL("../" + name, import.meta.url), "utf8"),
         { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
       ),
       {
         exports,
-        module: { exports },
         URL,
         Response,
-        Buffer,
-        AbortSignal,
-        fetch: mocks.fetch,
         process: { env: { WHATELZ_OWNER_USER_ID: owner } },
-        require: (name: string) => (name === "zod" ? { z } : mocks[name]),
+        require: (k: string) => mocks[k],
       },
     );
     return exports;
   }
-  const lib = load<typeof import("../lib/studio/assets")>(
+  const assets = load<typeof import("../lib/studio/assets")>(
     "lib/studio/assets.ts",
-    {
-      "server-only": {},
-      "@/lib/supabase-server": { supabaseAdmin: db },
-    },
   );
-  const route = load<typeof import("../app/api/studio/assets/route")>(
+  mocks["./assets"] = assets;
+  for (const k of ["assets", "drive", "session"])
+    mocks["@/lib/studio/" + k] = mocks["./" + k];
+  const incoming = load<typeof import("../lib/studio/incoming")>(
+    "lib/studio/incoming.ts",
+  );
+  const api = load<typeof import("../app/api/studio/assets/route")>(
     "app/api/studio/assets/route.ts",
-    {
-      "@/lib/studio/assets": lib,
-      "@/lib/daily/server": { dailyOwner: async () => owner },
-      "@/lib/event-admin/media-policy": { eventMediaAdminHost },
-    },
   );
-  function importer(get: typeof fetch) {
-    return load<typeof import("../lib/studio/incoming")>(
-      "lib/studio/incoming.ts",
-      {
-        "./assets": lib,
-        "./inbox": { inboxId },
-        "./inspect-media": { inspectMedia },
-        "node:crypto": { createHash },
-        fetch: get,
-      },
+  const media = load<typeof import("../app/api/studio/media/[id]/route")>(
+    "app/api/studio/media/[id]/route.ts",
+  );
+  const post = (v: object, from = origin) =>
+    api.POST(
+      new Request(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: from },
+        body: JSON.stringify(v),
+      }),
     );
-  }
-  return { object, rows, config, lib, route, importer, store };
+  return { rows, calls, state, assets, api, media, post, ...incoming };
 }
 
-async function incoming() {
-  const data = await sharp({
-    create: { width: 13, height: 17, channels: 3, background: "yellow" },
-  })
-    .jpeg()
-    .toBuffer();
-  const source = {
-    folder_id: inboxId,
-    file_id: "verified",
-    folders: ["Runs", "Bishan"],
-    filename: "test.jpg",
-    mime: "image/jpeg",
-    sha256: createHash("sha256").update(data).digest("hex"),
-    bytes: data.length,
-    download_url: "https://files.oaiusercontent.com/private?sig=temporary",
-  };
-  return { data, source };
-}
-
-test("Drive intake validates the real bytes, reuses uploads and returns no private handles", async () => {
-  const { data, source } = await incoming();
-  const { importer, rows, store } = fixture();
-  let reads = 0;
-  const { checkIncoming, importIncoming, incomingSchema } = importer(
-    async (url, init) => {
-      reads++;
-      assert.equal(url, source.download_url);
-      assert.equal(init?.redirect, "error");
-      assert.equal(init?.cache, "no-store");
-      return new Response(new Uint8Array(data));
-    },
-  );
-  assert.ok(z.toJSONSchema(incomingSchema).properties);
-  // Simulate retrying an interrupted upload with a matching object in storage.
-  const upload = store.upload;
-  store.upload = async (...args) => {
-    await upload(...args);
-    return { error: { statusCode: "409" } };
-  };
-  const result = await importIncoming(owner, source);
-  assert.equal(result.status, "imported");
-  assert.deepEqual(Object.keys(result).sort(), ["id", "status"]);
-  assert.equal(rows[0].width, 13);
-  assert.equal(rows[0].height, 17);
-  assert.equal(rows[0].collection, "Drive / Runs / Bishan");
-  assert.ok(!JSON.stringify(rows).includes("temporary"));
+test("incoming only stores metadata, one row for repeated files, no tokens or byte reads", async () => {
+  const f = fixture();
+  f.state.connected = false;
+  assert.ok(z.toJSONSchema(f.incomingSchema).properties);
+  const first = await f.indexIncoming(owner, source);
+  assert.equal(first.status, "imported");
+  assert.deepEqual(Object.keys(first).sort(), ["id", "status"]);
   assert.equal(
-    (await importIncoming(owner, { ...source, filename: "renamed.jpg" }))
-      .status,
+    (
+      await f.indexIncoming(owner, {
+        ...source,
+        file_id: "another",
+        filename: "other.jpg",
+      })
+    ).status,
     "duplicate",
   );
-  assert.equal(reads, 1);
-  assert.equal(rows.length, 1);
+  assert.equal(f.rows.length, 1);
+  assert.equal(f.rows[0].drive_file_id, "private1");
+  assert.equal(f.rows[0].collection, "Drive / Run / Bishan");
+  assert.equal(f.rows[0].width, null);
   assert.equal(
-    (await checkIncoming(owner, { hashes: [source.sha256] })).existing[0],
-    source.sha256,
+    (await f.checkIncoming(owner, { hashes: [file.sha256] })).existing[0],
+    file.sha256,
   );
-  await assert.rejects(async () =>
-    checkIncoming("another", { hashes: [source.sha256] }),
-  );
-  await assert.rejects(async () =>
-    checkIncoming(owner, { hashes: Array(81).fill(source.sha256) }),
-  );
+  await f.indexIncoming(owner, {
+    ...source,
+    folders: [],
+    sha256: "b".repeat(64),
+    mime: "video/mp4",
+    bytes: 8 * 1024 ** 3,
+  });
+  assert.equal(f.rows[1].collection, "Drive / 00-Incoming");
+  const result = await (await f.api.GET(new Request(url))).json();
+  assert.equal(result.connected, false);
+  assert.equal(result.assets[0].url, "/api/studio/media/" + first.id);
+  assert.deepEqual(f.calls, []);
 });
 
-test("Drive import fails closed before fetching unknown origins, other owners and public storage", async () => {
-  const { source } = await incoming();
-  const { importer, config, rows } = fixture();
-  let reads = 0;
-  const { importIncoming } = importer(async () => {
-    reads++;
-    throw Error(source.download_url);
-  });
-  for (const url of [
-    "https://files.oaiusercontent.com.evil.net/x",
-    "https://localhost/x",
-    "https://files.oaiusercontent.com@other.com/x",
-    "http://files.oaiusercontent.com/x",
-    "https://files.oaiusercontent.com:8443/x",
-  ]) {
-    await assert.rejects(
-      importIncoming(owner, { ...source, download_url: url }),
-    );
-  }
-  for (const patch of [
-    { folder_id: "other" },
-    { mime: "image/svg+xml" },
-    { bytes: 104857601 },
-    { owner_id: "other" },
+test("metadata rejects file handles, extra fields, foreign owners and invalid references", async () => {
+  const f = fixture();
+  for (const v of [
+    { download_url: "https://example.org/" },
+    { bytes: 5 * 1024 ** 4 + 1 },
+    { bytes: 0 },
+    { folder_id: "bad" },
+    { file_id: "../x" },
+    { sha256: "1" },
+    { mime: "text/html" },
+    { owner_id: "id" },
     { folders: ["../out"] },
   ]) {
-    await assert.rejects(importIncoming(owner, { ...source, ...patch }));
+    await assert.rejects(f.indexIncoming(owner, { ...source, ...v }));
   }
-  await assert.rejects(importIncoming("other", source));
-  config.public = true;
-  await assert.rejects(importIncoming(owner, source));
-  assert.equal(reads, 0);
-  config.public = false;
-  await assert.rejects(
-    importIncoming(owner, source),
-    /^(Error: )?Private media import failed\. Check the source and retry\.$/,
+  await assert.rejects(f.indexIncoming("other", source));
+  await assert.rejects(async () =>
+    f.checkIncoming("other", { hashes: [file.sha256] }),
   );
-  assert.equal(rows.length, 0);
+  await assert.rejects(async () =>
+    f.checkIncoming(owner, { hashes: Array(81).fill(file.sha256) }),
+  );
+  assert.equal(f.rows.length, 0);
 });
 
-test("Drive intake rejects incomplete, oversized, mismatched and damaged responses", async () => {
-  const { data, source } = await incoming();
-  const { importer, rows } = fixture();
-  const { importIncoming } = importer(
-    async () => new Response(new Uint8Array(data)),
-  );
-  for (const patch of [
-    { bytes: data.length - 1 },
-    { bytes: data.length + 1 },
-    { mime: "image/png" },
-    { sha256: "0".repeat(64) },
-  ])
-    await assert.rejects(importIncoming(owner, { ...source, ...patch }));
-  await assert.rejects(
-    importer(async () => new Response(null, { status: 403 })).importIncoming(
-      owner,
-      source,
-    ),
-  );
-  await assert.rejects(
-    importer(
-      async () =>
-        new Response(new Uint8Array(data), {
-          headers: { "content-length": "900000000" },
-        }),
-    ).importIncoming(owner, source),
-  );
-  assert.equal(rows.length, 0);
-});
-
-test("private intake only accepts same-origin owner metadata for supported media", async () => {
-  const { lib, route, config } = fixture();
-  const api = "https://admin.whatelz.ai/api/studio/assets";
-  const request = (origin: string) =>
-    new Request(api, {
-      method: "POST",
-      body: JSON.stringify(input),
-      headers: { origin, "content-type": "application/json" },
-    });
+test("browser uploads use only Drive, verify the actual file before registering and reuse prior files", async () => {
+  const f = fixture();
   assert.equal(
-    (await route.GET(new Request("https://whatelz.ai/api/studio/assets")))
+    (await f.api.GET(new Request("https://whatelz.ai/api/studio/assets")))
       .status,
     403,
   );
-  assert.equal((await route.POST(request("https://example.com"))).status, 403);
-  const result = await route.POST(request("https://admin.whatelz.ai"));
-  assert.equal(result.status, 200);
-  assert.equal(result.headers.get("cache-control"), "private, no-store");
-  assert.equal((await result.json()).url, "put/owner/" + input.sha256 + ".jpg");
-  for (const patch of [
-    { bytes: 104857601 },
-    { bytes: 0 },
-    { filename: "../x.jpg" },
-    { path: "bad" },
-    { sha256: "a".repeat(63) },
+  assert.equal((await f.post(upload, "https://example.com")).status, 403);
+  const start = await f.post(upload);
+  assert.equal(start.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await start.json(), { url: googleUrl, file_id: "private2" });
+  const finish = { ...upload, action: "finish", file_id: "private2" };
+  for (const v of [
+    { action: "finish" },
+    { file_id: "x" },
+    { owner_id: owner },
     { mime: "image/svg+xml" },
-    { mime: "video/mp4" },
-    { duration: 5 },
-    { width: 0 },
-  ]) {
-    assert.equal(
-      lib.uploadSchema.safeParse({ ...input, ...patch }).success,
-      false,
+    { bytes: 104857601 },
+    { filename: "../x.jpg" },
+    { duration: 2 },
+  ])
+    assert.equal((await f.post({ ...upload, ...v })).status, 400);
+  f.state.good = false;
+  assert.equal((await f.post(finish)).status, 503);
+  assert.equal(f.rows.length, 0);
+  f.state.good = true;
+  assert.equal((await f.post(finish)).status, 200);
+  assert.equal((await (await f.post(upload)).json()).asset.id, f.rows[0].id);
+  assert.equal(f.rows[0].drive_file_id, "private2");
+  assert.deepEqual(f.calls, ["begin", "finish", "finish"]);
+  f.state.connected = false;
+  assert.equal((await f.post(upload)).status, 503);
+  assert.equal(f.rows.length, 1);
+  assert.ok(!JSON.stringify(f.rows).includes("upload_id"));
+});
+
+test("previews need owner Drive access and immutable valid records", async () => {
+  const f = fixture();
+  const { id } = await f.indexIncoming(owner, source);
+  const ctx = { params: Promise.resolve({ id }) };
+  const get = (site = "same-origin") =>
+    f.media.GET(
+      new Request(origin + "/api/studio/media/" + id, {
+        headers: { "sec-fetch-site": site },
+      }),
+      ctx,
     );
-  }
-  await assert.rejects(lib.changeUpload("other", input));
-  config.public = true;
-  await assert.rejects(lib.changeUpload(owner, input));
+  f.state.connected = false;
+  assert.equal((await get()).status, 401);
+  f.state.connected = true;
+  assert.equal((await get("cross-site")).status, 403);
+  assert.equal((await get()).status, 200);
+  f.rows[0].path = "other";
+  assert.equal((await get()).status, 404);
+  assert.deepEqual(f.calls, ["read"]);
 });
 
-test("completion verifies storage metadata and registering a duplicate reuses its original record", async () => {
-  const { lib, rows, object } = fixture();
-  const finish = { ...input, action: "finish" as const };
-  object.size++;
-  await assert.rejects(lib.changeUpload(owner, finish));
-  object.size--;
-  object.contentType = "video/mp4";
-  await assert.rejects(lib.changeUpload(owner, finish));
-  object.contentType = input.mime;
-  assert.equal(rows.length, 0);
-  await lib.changeUpload(owner, finish);
-  const existing = await lib.changeUpload(owner, {
-    ...input,
-    notes: "different",
-  });
-  assert.equal(existing.asset?.notes, input.notes);
-  assert.ok(existing.asset?.url);
-  assert.equal(rows.length, 1);
-  assert.ok(!("url" in rows[0]));
-  object.id = "";
-  assert.equal((await lib.listAssets(owner))[0].url, undefined);
-  await assert.rejects(lib.signAssets(owner, rows, 60));
-  await assert.rejects(lib.mediaForDelivery(owner, [rows[0].id]));
-});
-
-test("private delivery preserves asset order and refuses missing or foreign files", async () => {
-  const { lib, rows } = fixture();
-  for (const c of ["a", "b"])
-    await lib.changeUpload(owner, {
-      ...input,
-      sha256: c.repeat(64),
-      action: "finish",
-    });
-  const files = await lib.mediaForDelivery(owner, ["1", "0"]);
-  assert.equal(files[0].url, "600/" + rows[1].path);
-  assert.equal(files[1].url, "600/" + rows[0].path);
-  assert.equal((await lib.listAssets(owner, 1))[0].id, "1");
-  await assert.rejects(lib.loadAssets(owner, ["2"]));
-  await assert.rejects(lib.listAssets("other"));
-  rows[1].path = "other/" + input.sha256 + ".jpg";
-  await assert.rejects(lib.mediaForDelivery(owner, ["1"]));
+test("large selections preserve order including approved delivery, fail closed on missing rows", async () => {
+  const f = fixture();
+  await f.indexIncoming(owner, source);
+  for (let i = 1; i < 221; i++) f.rows.push({ ...f.rows[0], id: String(i) });
+  const ids = ["220", ...f.rows.map((a) => a.id)];
+  const ordered = await f.assets.loadAssets(owner, ids);
+  assert.deepEqual(
+    Array.from(ordered, (a) => a.id),
+    ids,
+  );
+  assert.equal((await f.assets.listAssets(owner, 1))[0].id, "1");
+  assert.equal(
+    (await f.assets.mediaForDelivery(owner, ["10", "4"], "post"))[0].url,
+    "post/10",
+  );
+  await assert.rejects(f.assets.loadAssets(owner, ["bad"]));
+  await assert.rejects(f.assets.listAssets("other"));
 });
 
 test("browser rejects invalid selections before reading file bytes", async () => {
@@ -385,17 +312,5 @@ test("browser rejects invalid selections before reading file bytes", async () =>
   await assert.rejects(
     uploadFile(new File(["x"], "x.svg", { type: "image/svg+xml" }), "", ""),
     /JPEG/,
-  );
-});
-
-test("large batches resolve assets in bounded queries without losing references", async () => {
-  const { lib, rows } = fixture();
-  await lib.changeUpload(owner, { ...input, action: "finish" });
-  for (let i = 1; i < 221; i++) rows.push({ ...rows[0], id: String(i) });
-  const ids = ["220", ...rows.map((row) => row.id), "0"];
-  const ordered = await lib.loadAssets(owner, ids);
-  assert.deepEqual(
-    ordered.map((file) => file.id),
-    ids,
   );
 });

@@ -96,7 +96,7 @@ function digest(file: File) {
 
 async function register(
   payload: object,
-): Promise<{ asset: Asset } | { url: string }> {
+): Promise<{ asset: Asset } | { url: string; file_id: string }> {
   const response = await fetch("/api/studio/assets", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -127,11 +127,10 @@ function put(
     };
     request.onload = () => {
       if (request.status === 413)
-        reject(Error("Storage rejected the file size. Try a smaller export."));
+        reject(Error("Drive rejected the file size. Try a smaller export."));
       else resolve();
     };
-    // Verify against storage even after losing the response or a concurrent
-    // duplicate PUT. Only a successful finish can produce a library record.
+    // Check the allocated Drive file ID even if the PUT response was lost.
     request.ontimeout = request.onerror = () => resolve();
     request.onabort = () =>
       reject(Error("Upload interrupted. Retry with the same file."));
@@ -171,7 +170,11 @@ export async function uploadFile(
   let result = await register({ ...payload, action: "start" });
   if ("url" in result) {
     await put(result.url, file, mime, onProgress);
-    result = await register({ ...payload, action: "finish" });
+    result = await register({
+      ...payload,
+      action: "finish",
+      file_id: result.file_id,
+    });
   }
   if (!("asset" in result)) throw Error("Could not verify this upload. Retry.");
   onProgress?.(100);

@@ -1,5 +1,5 @@
-// Run inside the connector host. No credentials, local filesystem or network
-// client. Only counters leave this function, even if a tool echoes a URL.
+// Drive-only source library. Read metadata and index references without
+// copying media. Only counters leave this function, even on connector errors.
 module.exports = async function sync(tools) {
   const root = "19PZAG9EcibORI_-r6XauudCiKkHzgP-a";
   const folderType = "application/vnd.google-apps.folder";
@@ -16,7 +16,7 @@ module.exports = async function sync(tools) {
     imported: 0,
     duplicate: 0,
     failed: 0,
-    failures: { listing: 0, metadata: 0, check: 0, transfer: 0 },
+    failures: { listing: 0, metadata: 0, check: 0, index: 0 },
     skipped: {
       shortcut: 0,
       unsupported: 0,
@@ -46,12 +46,12 @@ module.exports = async function sync(tools) {
     );
   }
   const metadata = async (id, parent, mime) => {
-    if (!/^[a-zA-Z0-9_-]+$/.test(id)) throw Error("Invalid ID.");
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,256}$/.test(id))
+      throw Error("Invalid ID.");
     const item = data(
       await tools.mcp__codex_apps__google_drive_get_file_metadata({
         fileId: id,
-        fields:
-          "id,name,mimeType,webViewLink,size,sha256Checksum,parents,modifiedTime,trashed",
+        fields: "id,name,mimeType,size,sha256Checksum,parents,trashed",
       }),
     );
     if (
@@ -103,37 +103,43 @@ module.exports = async function sync(tools) {
       return;
     }
     const bytes = Number(item.size);
-    if (!Number.isSafeInteger(bytes) || bytes < 0 || item.size == null)
+    if (!Number.isSafeInteger(bytes) || !/^[0-9]+$/.test(item.size))
       throw Error("Invalid size.");
     if (bytes === 0) {
       result.skipped.empty++;
       return;
     }
-    if (bytes > 100 * 1024 * 1024) {
+    if (bytes > 5 * 1024 ** 4) {
       result.skipped.oversized++;
       return;
     }
     if (
-      !/^[0-9a-f]{64}$/.test(item.sha256_checksum) ||
-      !item.url?.startsWith("https://drive.google.com/file/d/" + item.id + "/")
+      typeof item.sha256_checksum !== "string" ||
+      !/^[0-9a-f]{64}$/.test(item.sha256_checksum)
     )
       throw Error("Missing file metadata.");
     return item;
   }
 
-  async function transfer(item, folder) {
+  // A folder can move during pagination. Check every link both before
+  // listing a page and immediately before indexing a file from that page.
+  async function inInbox(folder) {
+    for (let i = 0; i < folder.parents.length; i++) {
+      const id = folder.parents[i + 1] ?? folder.id;
+      if (!(await metadata(id, folder.parents[i], folderType))) return false;
+    }
+    return true;
+  }
+
+  async function index(item, folder) {
     const sha256 = item.sha256_checksum;
     if (known.has(sha256)) {
       result.duplicate++;
       return;
     }
-    // A parent folder can move while earlier pages are importing.
-    for (let i = 0; i < folder.parents.length; i++) {
-      const id = folder.parents[i + 1] ?? folder.id;
-      if (!(await metadata(id, folder.parents[i], folderType))) {
-        result.skipped.outside++;
-        return;
-      }
+    if (!(await inInbox(folder))) {
+      result.skipped.outside++;
+      return;
     }
     const latest = await metadata(item.id, folder.id, item.mime_type);
     if (!latest) {
@@ -142,25 +148,9 @@ module.exports = async function sync(tools) {
     }
     if (latest.sha256_checksum !== sha256 || latest.size !== item.size)
       throw Error("File changed.");
-    const raw = data(
-      await tools.mcp__codex_apps__google_drive_fetch({
-        url: item.url,
-        download_raw_file: true,
-        include_base64: false,
-      }),
-    );
-    if (
-      raw.id !== item.id ||
-      raw.mime_type !== item.mime_type ||
-      raw.file_size_bytes !== Number(item.size) ||
-      !raw.file_uri?.download_url ||
-      !Array.isArray(raw.parent_ids) ||
-      !raw.parent_ids.includes(folder.id)
-    )
-      throw Error("Unexpected source.");
     const reply = data(
       await tools.mcp__codex_apps__whatelz_write({
-        action: "studio.import_incoming",
+        action: "studio.index_incoming",
         arguments: {
           folder_id: root,
           file_id: item.id,
@@ -169,7 +159,6 @@ module.exports = async function sync(tools) {
           bytes: Number(item.size),
           sha256,
           folders: folder.folders,
-          download_url: raw.file_uri.download_url,
         },
       }),
     );
@@ -215,12 +204,12 @@ module.exports = async function sync(tools) {
         return;
       }
     }
-    // Keep only one expiring file reference in flight at a time.
+    // Serial writes allow immediate deduplication within the same batch.
     for (const item of items) {
       try {
-        await transfer(item, folder);
+        await index(item, folder);
       } catch {
-        fail("transfer");
+        fail("index");
       }
     }
   }
@@ -230,6 +219,10 @@ module.exports = async function sync(tools) {
     const tokens = new Set();
     try {
       do {
+        if (!(await inInbox(folder))) {
+          result.skipped.outside++;
+          break;
+        }
         const page = data(
           await tools.mcp__codex_apps__google_drive_list_folder_page({
             url: "https://drive.google.com/drive/folders/" + folder.id,
