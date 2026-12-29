@@ -13,7 +13,8 @@ const actions: Record<string, Record<string, string>> = {
     "reports:read": "NM Business reports",
     "reels:read": "private Reel source videos and download links",
     "docs:read": "documents",
-    "dashboard:read": "dashboard cards and explicitly shared Studio briefs",
+    "dashboard:read":
+      "dashboard cards, explicitly shared Studio briefs and media duplicate checks",
     "testimonials:read": "testimonials",
     "events:read": "events",
     "system:read": "system metrics",
@@ -28,6 +29,7 @@ const actions: Record<string, Record<string, string>> = {
     "dashboard:write": "dashboard cards",
   },
   Create: { "reports:write": "NM Business reports" },
+  Import: { "dashboard:write": "private Studio media from Drive" },
   Feature: { "testimonials:feature": "testimonials" },
   Prepare: { "social:prepare": "social posts" },
 };
@@ -73,6 +75,7 @@ export function summarizeGrant(grant: string[]): string[] {
     ...(canView || canEdit ? [verb + " WhatELZ content."] : []),
     ...describeActions(sensitive, "View"),
     ...describeActions(grant, "Create"),
+    ...describeActions(grant, "Import"),
     ...describeActions(grant, "Feature"),
     ...describeActions(grant, "Prepare"),
     ...describeActions(grant, "Delete"),

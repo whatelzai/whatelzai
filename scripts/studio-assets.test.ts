@@ -1,4 +1,8 @@
 import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { inboxId } from "../lib/studio/inbox";
+import { inspectMedia } from "../lib/studio/inspect-media";
+import sharp from "sharp";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
@@ -31,6 +35,20 @@ function fixture() {
   };
   const object = { id: "file", contentType: "image/jpeg", size: input.bytes };
   const store = {
+    async upload(
+      path: string,
+      bytes: Buffer,
+      options: { upsert: boolean; contentType: string },
+    ) {
+      assert.equal(options.upsert, false);
+      assert.equal(
+        path,
+        owner + "/" + createHash("sha256").update(bytes).digest("hex") + ".jpg",
+      );
+      object.size = bytes.length;
+      object.contentType = options.contentType;
+      return { error: null as { statusCode: string } | null };
+    },
     async createSignedUploadUrl(path: string, options: { upsert: boolean }) {
       assert.equal(options.upsert, false);
       return { data: { signedUrl: "put/" + path } };
@@ -74,8 +92,13 @@ function fixture() {
           rows.push(row);
           return { data: row };
         },
-        async in(_key: string, ids: string[]) {
+        async in(key: string, ids: string[]) {
           assert.ok(ids.length <= 100);
+          if (key === "sha256")
+            return {
+              data: rows.filter((a) => a.sha256 && ids.includes(a.sha256)),
+            };
+          assert.equal(key, "id");
           return { data: rows.filter((a) => ids.includes(a.id)) };
         },
         order() {
@@ -100,6 +123,9 @@ function fixture() {
         module: { exports },
         URL,
         Response,
+        Buffer,
+        AbortSignal,
+        fetch: mocks.fetch,
         process: { env: { WHATELZ_OWNER_USER_ID: owner } },
         require: (name: string) => (name === "zod" ? { z } : mocks[name]),
       },
@@ -121,8 +147,155 @@ function fixture() {
       "@/lib/event-admin/media-policy": { eventMediaAdminHost },
     },
   );
-  return { object, rows, config, lib, route };
+  function importer(get: typeof fetch) {
+    return load<typeof import("../lib/studio/incoming")>(
+      "lib/studio/incoming.ts",
+      {
+        "./assets": lib,
+        "./inbox": { inboxId },
+        "./inspect-media": { inspectMedia },
+        "node:crypto": { createHash },
+        fetch: get,
+      },
+    );
+  }
+  return { object, rows, config, lib, route, importer, store };
 }
+
+async function incoming() {
+  const data = await sharp({
+    create: { width: 13, height: 17, channels: 3, background: "yellow" },
+  })
+    .jpeg()
+    .toBuffer();
+  const source = {
+    folder_id: inboxId,
+    file_id: "verified",
+    folders: ["Runs", "Bishan"],
+    filename: "test.jpg",
+    mime: "image/jpeg",
+    sha256: createHash("sha256").update(data).digest("hex"),
+    bytes: data.length,
+    download_url: "https://files.oaiusercontent.com/private?sig=temporary",
+  };
+  return { data, source };
+}
+
+test("Drive intake validates the real bytes, reuses uploads and returns no private handles", async () => {
+  const { data, source } = await incoming();
+  const { importer, rows, store } = fixture();
+  let reads = 0;
+  const { checkIncoming, importIncoming, incomingSchema } = importer(
+    async (url, init) => {
+      reads++;
+      assert.equal(url, source.download_url);
+      assert.equal(init?.redirect, "error");
+      assert.equal(init?.cache, "no-store");
+      return new Response(new Uint8Array(data));
+    },
+  );
+  assert.ok(z.toJSONSchema(incomingSchema).properties);
+  // Simulate retrying an interrupted upload with a matching object in storage.
+  const upload = store.upload;
+  store.upload = async (...args) => {
+    await upload(...args);
+    return { error: { statusCode: "409" } };
+  };
+  const result = await importIncoming(owner, source);
+  assert.equal(result.status, "imported");
+  assert.deepEqual(Object.keys(result).sort(), ["id", "status"]);
+  assert.equal(rows[0].width, 13);
+  assert.equal(rows[0].height, 17);
+  assert.equal(rows[0].collection, "Drive / Runs / Bishan");
+  assert.ok(!JSON.stringify(rows).includes("temporary"));
+  assert.equal(
+    (await importIncoming(owner, { ...source, filename: "renamed.jpg" }))
+      .status,
+    "duplicate",
+  );
+  assert.equal(reads, 1);
+  assert.equal(rows.length, 1);
+  assert.equal(
+    (await checkIncoming(owner, { hashes: [source.sha256] })).existing[0],
+    source.sha256,
+  );
+  await assert.rejects(async () =>
+    checkIncoming("another", { hashes: [source.sha256] }),
+  );
+  await assert.rejects(async () =>
+    checkIncoming(owner, { hashes: Array(81).fill(source.sha256) }),
+  );
+});
+
+test("Drive import fails closed before fetching unknown origins, other owners and public storage", async () => {
+  const { source } = await incoming();
+  const { importer, config, rows } = fixture();
+  let reads = 0;
+  const { importIncoming } = importer(async () => {
+    reads++;
+    throw Error(source.download_url);
+  });
+  for (const url of [
+    "https://files.oaiusercontent.com.evil.net/x",
+    "https://localhost/x",
+    "https://files.oaiusercontent.com@other.com/x",
+    "http://files.oaiusercontent.com/x",
+    "https://files.oaiusercontent.com:8443/x",
+  ]) {
+    await assert.rejects(
+      importIncoming(owner, { ...source, download_url: url }),
+    );
+  }
+  for (const patch of [
+    { folder_id: "other" },
+    { mime: "image/svg+xml" },
+    { bytes: 104857601 },
+    { owner_id: "other" },
+    { folders: ["../out"] },
+  ]) {
+    await assert.rejects(importIncoming(owner, { ...source, ...patch }));
+  }
+  await assert.rejects(importIncoming("other", source));
+  config.public = true;
+  await assert.rejects(importIncoming(owner, source));
+  assert.equal(reads, 0);
+  config.public = false;
+  await assert.rejects(
+    importIncoming(owner, source),
+    /^(Error: )?Private media import failed\. Check the source and retry\.$/,
+  );
+  assert.equal(rows.length, 0);
+});
+
+test("Drive intake rejects incomplete, oversized, mismatched and damaged responses", async () => {
+  const { data, source } = await incoming();
+  const { importer, rows } = fixture();
+  const { importIncoming } = importer(
+    async () => new Response(new Uint8Array(data)),
+  );
+  for (const patch of [
+    { bytes: data.length - 1 },
+    { bytes: data.length + 1 },
+    { mime: "image/png" },
+    { sha256: "0".repeat(64) },
+  ])
+    await assert.rejects(importIncoming(owner, { ...source, ...patch }));
+  await assert.rejects(
+    importer(async () => new Response(null, { status: 403 })).importIncoming(
+      owner,
+      source,
+    ),
+  );
+  await assert.rejects(
+    importer(
+      async () =>
+        new Response(new Uint8Array(data), {
+          headers: { "content-length": "900000000" },
+        }),
+    ).importIncoming(owner, source),
+  );
+  assert.equal(rows.length, 0);
+});
 
 test("private intake only accepts same-origin owner metadata for supported media", async () => {
   const { lib, route, config } = fixture();

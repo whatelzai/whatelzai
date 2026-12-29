@@ -1,4 +1,5 @@
 import Studio from "./Studio";
+import { inboxId } from "@/lib/studio/inbox";
 import { dailyOwner } from "@/lib/daily/server";
 import { adminUrl } from "@/lib/admin-url";
 import Link from "@/components/admin/AdminLink";
@@ -15,12 +16,7 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 const library = [
-  [
-    "Incoming",
-    "Add photos and videos from your phone",
-    "19PZAG9EcibORI_-r6XauudCiKkHzgP-a",
-    FolderOpen,
-  ],
+  ["Incoming", "Add photos and videos from your phone", inboxId, FolderOpen],
   [
     "Media library",
     "Browse original photos and videos",
@@ -70,9 +66,9 @@ export default async function Marketing() {
         <section>
           <h2 className="mb-2 text-xl font-semibold">Google Drive</h2>
           <p className="mb-4 text-sm">
-            Keep originals private. Add a copy to Cleared for reuse only after
-            checking permission. Drive and Studio are separate. Choose files
-            from the Drive folder on your device to import them.
+            Studio copies new files from 00-Incoming and its subfolders.
+            Originals stay in Drive. Check permission before adding a copy to
+            Cleared for reuse.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {library.map(([name, desc, id, Icon]) => (

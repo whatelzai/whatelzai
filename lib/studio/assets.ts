@@ -87,6 +87,16 @@ export async function changeUpload(owner: string, input: Upload) {
     // A previous PUT may have succeeded even if registration was interrupted.
   }
 
+  const { asset } = await register(owner, store, path, file);
+  return { asset: (await signAssets(owner, [asset]))[0] };
+}
+
+async function register(
+  owner: string,
+  store: Awaited<ReturnType<typeof storage>>,
+  path: string,
+  file: Omit<Upload, "action">,
+) {
   const { data: object, error } = await store.info(path);
   if (
     error ||
@@ -107,7 +117,55 @@ export async function changeUpload(owner: string, input: Upload) {
       ? await findUpload(owner, file.sha256)
       : created.data;
   if (!asset) throw Error("Asset registration failed.");
-  return { asset: (await signAssets(owner, [asset]))[0] };
+  return { asset, duplicate: !!created.error };
+}
+
+export async function incomingMatches(owner: string, hashes: string[]) {
+  guard(owner);
+  const { data, error } = await db
+    .from("studio_assets")
+    .select("sha256")
+    .eq("owner_id", owner)
+    .in("sha256", hashes);
+  if (error || !data) throw Error("Cannot check the Studio library.");
+  return { existing: data.map((row) => row.sha256 as string) };
+}
+
+// Validate the account and bucket before requesting any private Drive bytes.
+// Never return storage paths, preview URLs or credentials to the connector.
+export async function importAsset(
+  owner: string,
+  hash: string,
+  read: () => Promise<{ file: Omit<Upload, "action">; bytes: Buffer }>,
+) {
+  const store = await storage(owner);
+  const previous = await findUpload(owner, hash);
+  if (previous) return { status: "duplicate", id: previous.id };
+  const { file: metadata, bytes } = await read();
+  const { action, ...file } = uploadSchema.parse({
+    ...metadata,
+    action: "finish",
+  });
+  if (
+    action !== "finish" ||
+    file.sha256 !== hash ||
+    bytes.length !== file.bytes
+  )
+    throw Error("Import mismatch.");
+  const path = owner + "/" + hash + "." + extensions[file.mime];
+  const { error } = await store.upload(path, bytes, {
+    contentType: file.mime,
+    upsert: false,
+  });
+  // A duplicate object can also be the result of a previous interrupted upload.
+  if (
+    error &&
+    !("statusCode" in error && String(error.statusCode) === "409") &&
+    !("error" in error && error.error === "Duplicate")
+  )
+    throw Error("Private upload failed.");
+  const { asset, duplicate } = await register(owner, store, path, file);
+  return { status: duplicate ? "duplicate" : "imported", id: asset.id };
 }
 
 export async function loadAssets(

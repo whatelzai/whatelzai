@@ -889,11 +889,16 @@ test("compact MCP uses the same scopes, handlers and audit identity as direct ca
       };
     };
   const actions = await import("../lib/mcp-actions");
+  const { z } = await import("zod");
 
   const route = load(file, {
     ...mocks,
     zod: await import("zod"),
     "@/lib/mcp-actions": actions,
+    "@/lib/studio/incoming": {
+      incomingSchema: z.strictObject({}),
+      lookupSchema: z.strictObject({}),
+    },
     "@/lib/mcp-usage": await import("../lib/mcp-usage"),
     "@/lib/event-quotes": {
       publicQuotesWithEvents: async (
