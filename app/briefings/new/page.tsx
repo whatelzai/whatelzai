@@ -1,3 +1,6 @@
+import { guideDraft, type SessionParams } from "@/lib/session-guide/session";
+import { loadGuideCatalogue } from "@/lib/session-guide/catalogue-server";
+import { loadGuideContent } from "@/lib/session-guide/content-server";
 import { mentionedLeadIds } from "@/lib/fcos/hqh-request";
 import { randomUUID } from "node:crypto";
 import { redirect, notFound } from "next/navigation";
@@ -20,22 +23,31 @@ export const metadata = {
 export default async function NewBriefing({
   searchParams,
 }: {
-  searchParams: Promise<{
-    kind?: string;
-    message?: string;
-    lead?: string;
-    month?: string;
-    event?: string;
-  }>;
+  searchParams: Promise<
+    SessionParams & {
+      kind?: string;
+      message?: string;
+      lead?: string;
+      month?: string;
+      event?: string;
+    }
+  >;
 }) {
   const user = await ensureUserRow();
   if (!user) redirect("/sign-in");
   const q = await searchParams;
   const month = validMonth(q.month) ? q.month! : todayUtc8().slice(0, 7);
-  const [leads, events, event] = await Promise.all([
+  const fromGuide =
+    q.kind === "HHH" && q.guide === "1" && !q.message && !q.event && !q.lead;
+  const [leads, events, event, session] = await Promise.all([
     briefingLeads(),
     briefingEvents(month).catch(() => []),
     q.event ? calendarEvent(month, q.event) : Promise.resolve(null),
+    fromGuide
+      ? Promise.all([loadGuideCatalogue(), loadGuideContent("overview")]).then(
+          ([catalogue, content]) => guideDraft(q, catalogue, content),
+        )
+      : null,
   ]);
   if (q.event && !event) notFound();
   const leadIds: string[] = [];
@@ -52,7 +64,7 @@ export default async function NewBriefing({
     leadIds.push(data.id);
     if (!leads.some((lead) => lead.id === data.id)) leads.push(data);
   }
-  let reflections = "";
+  let reflections = session?.reflections ?? "";
   if (q.message && z.uuid().safeParse(q.message).success) {
     const { data, error } = await supabaseAdmin
       .from("member_ai_messages")
@@ -89,19 +101,26 @@ export default async function NewBriefing({
         ← HQH & HHH
       </Link>
       <h1 className="text-3xl font-semibold">
-        Prepare. Reflect. Follow through.
+        {session
+          ? session.lang === "zh"
+            ? "会后会草稿"
+            : "Draft HHH"
+          : "Prepare. Reflect. Follow through."}
       </h1>
       <p className="text-zinc-600">
-        HQH · 会前会 prepares for a meeting. HHH · 会后会 records what happened
-        and what you learned. Review any chat draft before saving.
+        {session
+          ? session.lang === "zh"
+            ? "仅自己可见。可以选择关联的宝贝，记录对方的问题与双方同意的下一步。请确认可见范围后再保存。"
+            : "Starts private. Link a Baobei if you wish, add their question and any agreed next step, then check visibility before saving."
+          : "HQH · 会前会 prepares for a meeting. HHH · 会后会 records what happened and what you learned. Review any chat draft before saving."}
       </p>
       <BriefingEditor
         note={{
           id: randomUUID(),
           revision: 0,
-          visibility: "team",
+          visibility: session?.visibility ?? "team",
           kind: q.kind === "HHH" ? "HHH" : "HQH",
-          title: "",
+          title: session?.title ?? "",
           event_name: event?.title ?? "",
           event_key: event?.id ?? null,
           event_month: event ? localDay(event.start).slice(0, 7) : null,
